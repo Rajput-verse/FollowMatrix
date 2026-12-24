@@ -376,7 +376,12 @@ async function fetchIgList(userId, kind, csrfToken, onProgress) {
         pk,
         full_name: u.full_name || "",
         is_verified: Boolean(
-          u.is_verified || u.verified || u.is_verified_by_mv4b || u.show_blue_badge
+          u.is_verified ||
+            u.verified ||
+            u.is_verified_by_mv4b ||
+            u.show_blue_badge ||
+            u.verification_status === "verified" ||
+            (Array.isArray(u.account_badges) && u.account_badges.length > 0)
         ),
       });
     }
@@ -402,26 +407,7 @@ async function fetchUserVerifiedStatus(user, csrfToken) {
     "x-requested-with": "XMLHttpRequest",
   };
 
-  if (user?.pk) {
-    try {
-      const res = await fetch(
-        `https://www.instagram.com/api/v1/users/${encodeURIComponent(user.pk)}/info/`,
-        { credentials: "include", headers }
-      );
-      if (res.ok) {
-        const data = await res.json();
-        if (data?.user && typeof data.user.is_verified === "boolean") {
-          return {
-            is_verified: data.user.is_verified,
-            full_name: data.user.full_name || user.full_name || "",
-          };
-        }
-      }
-    } catch {
-      // Fall through to web_profile_info
-    }
-  }
-
+  // 1. Desktop web_profile_info (works with active Chrome Instagram cookies)
   if (user?.username) {
     try {
       const res = await fetch(
@@ -441,7 +427,88 @@ async function fetchUserVerifiedStatus(user, csrfToken) {
         }
       }
     } catch {
-      // Ignore individual lookup errors
+      // Fall through
+    }
+  }
+
+  // 2. User ID info endpoints (www + i.instagram.com)
+  if (user?.pk) {
+    for (const host of ["https://www.instagram.com", "https://i.instagram.com"]) {
+      try {
+        const res = await fetch(
+          `${host}/api/v1/users/${encodeURIComponent(user.pk)}/info/`,
+          { credentials: "include", headers }
+        );
+        if (res.ok) {
+          const data = await res.json();
+          if (data?.user && typeof data.user.is_verified === "boolean") {
+            return {
+              is_verified: data.user.is_verified,
+              full_name: data.user.full_name || user.full_name || "",
+            };
+          }
+        }
+      } catch {
+        // Fall through
+      }
+    }
+  }
+
+  // 3. Topsearch fallback by exact username match
+  if (user?.username) {
+    try {
+      const res = await fetch(
+        `https://www.instagram.com/web/search/topsearch/?context=blended&query=${encodeURIComponent(
+          user.username
+        )}`,
+        { credentials: "include", headers }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const match = (data?.users || []).find(
+          (entry) =>
+            entry?.user?.username &&
+            entry.user.username.toLowerCase() === user.username.toLowerCase()
+        );
+        if (match?.user && typeof match.user.is_verified === "boolean") {
+          return {
+            is_verified: match.user.is_verified,
+            full_name: match.user.full_name || user.full_name || "",
+          };
+        }
+      }
+    } catch {
+      // Ignore
+    }
+  }
+
+  // 4. Profile HTML fallback (checks logged-in SSR JSON payload for is_verified)
+  if (user?.username) {
+    try {
+      const res = await fetch(
+        `https://www.instagram.com/${encodeURIComponent(user.username)}/`,
+        { credentials: "include" }
+      );
+      if (res.ok) {
+        const html = await res.text();
+        const escapedUser = user.username.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+        const nearTrue = new RegExp(
+          `"username"\\s*:\\s*"${escapedUser}"[^\\n]{0,400}"is_verified"\\s*:\\s*true|"is_verified"\\s*:\\s*true[^\\n]{0,400}"username"\\s*:\\s*"${escapedUser}"`,
+          "i"
+        );
+        const nearFalse = new RegExp(
+          `"username"\\s*:\\s*"${escapedUser}"[^\\n]{0,400}"is_verified"\\s*:\\s*false|"is_verified"\\s*:\\s*false[^\\n]{0,400}"username"\\s*:\\s*"${escapedUser}"`,
+          "i"
+        );
+        if (nearTrue.test(html)) {
+          return { is_verified: true, full_name: user.full_name || "" };
+        }
+        if (nearFalse.test(html)) {
+          return { is_verified: false, full_name: user.full_name || "" };
+        }
+      }
+    } catch {
+      // Ignore
     }
   }
 

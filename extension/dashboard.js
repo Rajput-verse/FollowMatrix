@@ -198,6 +198,39 @@ function getFilteredUsers() {
   return (snap[activeTab] || []).map((u) => ({ user: u, section: null, tone }));
 }
 
+function createVerifiedBadgeElement() {
+  const wrap = document.createElement("span");
+  wrap.className = "verified-badge";
+  wrap.title = "Verified Instagram Account";
+  wrap.setAttribute("aria-label", "Verified Instagram Account");
+
+  const NS = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 24 24");
+  svg.setAttribute("width", "15");
+  svg.setAttribute("height", "15");
+  svg.setAttribute("fill", "none");
+
+  const bg = document.createElementNS(NS, "path");
+  bg.setAttribute(
+    "d",
+    "M12 2l2.39 1.66 2.89-.15 1.18 2.64 2.55 1.37-.37 2.88 1.56 2.45-1.56 2.45.37 2.88-2.55 1.37-1.18 2.64-2.89-.15L12 22l-2.39-1.66-2.89.15-1.18-2.64-2.55-1.37.37-2.88L1.8 12.85l1.56-2.45-.37-2.88 2.55-1.37 1.18-2.64 2.89.15L12 2z"
+  );
+  bg.setAttribute("fill", "#0095F6");
+
+  const tick = document.createElementNS(NS, "path");
+  tick.setAttribute("d", "M9.3 12.2l1.9 1.9 3.9-4.3");
+  tick.setAttribute("stroke", "#ffffff");
+  tick.setAttribute("stroke-width", "2.3");
+  tick.setAttribute("stroke-linecap", "round");
+  tick.setAttribute("stroke-linejoin", "round");
+
+  svg.appendChild(bg);
+  svg.appendChild(tick);
+  wrap.appendChild(svg);
+  return wrap;
+}
+
 function renderList() {
   const snap = getCurrentSnapshot();
   const entries = getFilteredUsers();
@@ -239,16 +272,7 @@ function renderList() {
     a.appendChild(nameSpan);
 
     if (u.is_verified) {
-      const vBadge = document.createElement("span");
-      vBadge.className = "verified-badge";
-      vBadge.title = "Verified Account";
-      vBadge.setAttribute("aria-label", "Verified Account");
-      vBadge.innerHTML =
-        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">' +
-        '<path d="M12 2l2.39 1.66 2.89-.15 1.18 2.64 2.55 1.37-.37 2.88 1.56 2.45-1.56 2.45.37 2.88-2.55 1.37-1.18 2.64-2.89-.15L12 22l-2.39-1.66-2.89.15-1.18-2.64-2.55-1.37.37-2.88L1.8 12.85l1.56-2.45-.37-2.88 2.55-1.37 1.18-2.64 2.89.15L12 2z" fill="#0095F6"/>' +
-        '<path d="M9.5 12.3l1.8 1.8 3.6-4.1" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
-        "</svg>";
-      a.appendChild(vBadge);
+      a.appendChild(createVerifiedBadgeElement());
     }
 
     if (section) {

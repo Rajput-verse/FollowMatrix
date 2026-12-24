@@ -4,7 +4,9 @@ import { generatePdfBytes } from "./pdfReport";
 describe("generatePdfBytes", () => {
   it("creates a valid multi-page PDF binary with header and EOF", () => {
     const manyUsers = Array.from({ length: 180 }, (_, i) => ({
-      username: `user_${i}`,
+      username: i === 0 ? "virat.kohli" : `user_${i}`,
+      full_name: i === 0 ? "Virat Kohli" : `User ${i}`,
+      is_verified: i === 0,
     }));
 
     const bytes = generatePdfBytes({
@@ -36,5 +38,6 @@ describe("generatePdfBytes", () => {
     expect(text).not.toContain("(Notes) Tj");
     expect(text).toContain("Dream Big");
     expect(text).toContain("Page 2 of");
+    expect(text).toContain("0.000 0.584 0.965 rg");
   });
 });

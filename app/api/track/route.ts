@@ -31,6 +31,7 @@ function sanitizeCompactUsers(raw: unknown): IgUser[] {
         username: item.username.trim().slice(0, 64),
         full_name:
           typeof item.full_name === "string" ? item.full_name.slice(0, 80) : "",
+        is_verified: Boolean(item.is_verified),
       });
     }
   }
