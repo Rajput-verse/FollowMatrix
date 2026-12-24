@@ -224,18 +224,45 @@
         0 0 24px rgba(236, 72, 153, 0.25);
       pointer-events: none;
     }
+    body[data-theme="cyber"] .brand-3d::before {
+      text-shadow:
+        calc(var(--sx, 0px) * 1) calc(var(--sy, 0.8px) * 1) 0 rgba(14, 116, 144, 0.96),
+        calc(var(--sx, 0px) * 2) calc(var(--sy, 0.8px) * 2) 0 rgba(21, 94, 117, 0.92),
+        calc(var(--sx, 0px) * 3) calc(var(--sy, 0.8px) * 3) 0 rgba(22, 78, 99, 0.88),
+        calc(var(--sx, 0px) * 4) calc(var(--sy, 0.8px) * 4) 0 rgba(12, 45, 72, 0.82),
+        calc(var(--sx, 0px) * 5) calc(var(--sy, 0.8px) * 5 + 4px) 16px rgba(6, 182, 212, 0.48),
+        0 0 22px rgba(59, 130, 246, 0.28);
+    }
+    body[data-theme="emerald"] .brand-3d::before {
+      text-shadow:
+        calc(var(--sx, 0px) * 1) calc(var(--sy, 0.8px) * 1) 0 rgba(4, 120, 87, 0.96),
+        calc(var(--sx, 0px) * 2) calc(var(--sy, 0.8px) * 2) 0 rgba(6, 95, 70, 0.92),
+        calc(var(--sx, 0px) * 3) calc(var(--sy, 0.8px) * 3) 0 rgba(6, 78, 59, 0.88),
+        calc(var(--sx, 0px) * 4) calc(var(--sy, 0.8px) * 4) 0 rgba(2, 44, 34, 0.82),
+        calc(var(--sx, 0px) * 5) calc(var(--sy, 0.8px) * 5 + 4px) 16px rgba(16, 185, 129, 0.48),
+        0 0 22px rgba(52, 211, 153, 0.25);
+    }
+    body[data-theme="royal"] .brand-3d::before {
+      text-shadow:
+        calc(var(--sx, 0px) * 1) calc(var(--sy, 0.8px) * 1) 0 rgba(180, 83, 9, 0.96),
+        calc(var(--sx, 0px) * 2) calc(var(--sy, 0.8px) * 2) 0 rgba(146, 64, 14, 0.92),
+        calc(var(--sx, 0px) * 3) calc(var(--sy, 0.8px) * 3) 0 rgba(120, 53, 15, 0.88),
+        calc(var(--sx, 0px) * 4) calc(var(--sy, 0.8px) * 4) 0 rgba(69, 26, 3, 0.82),
+        calc(var(--sx, 0px) * 5) calc(var(--sy, 0.8px) * 5 + 4px) 16px rgba(245, 158, 11, 0.46),
+        0 0 22px rgba(251, 191, 36, 0.26);
+    }
     body[data-theme="frost"] .brand-3d::before {
       text-shadow:
-        calc(var(--sx, 0px) * 1) calc(var(--sy, 0.75px) * 1) 0 rgba(99, 102, 241, 0.58),
-        calc(var(--sx, 0px) * 2) calc(var(--sy, 0.75px) * 2) 0 rgba(79, 70, 229, 0.48),
-        calc(var(--sx, 0px) * 3) calc(var(--sy, 0.75px) * 3) 0 rgba(67, 56, 202, 0.36),
-        calc(var(--sx, 0px) * 4) calc(var(--sy, 0.75px) * 4 + 3px) 12px rgba(99, 102, 241, 0.24);
+        calc(var(--sx, 0px) * 1) calc(var(--sy, 0.75px) * 1) 0 rgba(99, 102, 241, 0.52),
+        calc(var(--sx, 0px) * 2) calc(var(--sy, 0.75px) * 2) 0 rgba(79, 70, 229, 0.42),
+        calc(var(--sx, 0px) * 3) calc(var(--sy, 0.75px) * 3) 0 rgba(67, 56, 202, 0.30),
+        calc(var(--sx, 0px) * 4) calc(var(--sy, 0.75px) * 4 + 3px) 12px rgba(99, 102, 241, 0.22);
     }
     .brand-3d-face {
       position: relative;
       z-index: 2;
       display: inline-block;
-      background: linear-gradient(
+      background-image: linear-gradient(
         108deg,
         #f5d0fe 0%,
         #e879f9 18%,
@@ -245,26 +272,25 @@
         #f5d0fe 100%
       );
       background-size: 240% 100%;
+      background-clip: text;
       -webkit-background-clip: text;
+      color: transparent;
       -webkit-text-fill-color: transparent;
       animation: brandMetallicFlow 4.5s linear infinite;
       filter: drop-shadow(0 0 8px rgba(236, 72, 153, 0.22));
     }
     body[data-theme="cyber"] .brand-3d-face {
-      background: linear-gradient(108deg, #cffafe 0%, #67e8f9 22%, #38bdf8 44%, #f472b6 68%, #818cf8 88%, #cffafe 100%);
-      background-size: 240% 100%;
+      background-image: linear-gradient(108deg, #cffafe 0%, #67e8f9 22%, #38bdf8 44%, #f472b6 68%, #818cf8 88%, #cffafe 100%);
     }
     body[data-theme="emerald"] .brand-3d-face {
-      background: linear-gradient(108deg, #d1fae5 0%, #6ee7b7 22%, #34d399 44%, #bef264 68%, #2dd4bf 88%, #d1fae5 100%);
-      background-size: 240% 100%;
+      background-image: linear-gradient(108deg, #d1fae5 0%, #6ee7b7 22%, #34d399 44%, #bef264 68%, #2dd4bf 88%, #d1fae5 100%);
     }
     body[data-theme="royal"] .brand-3d-face {
-      background: linear-gradient(108deg, #fef3c7 0%, #fde68a 22%, #fbbf24 44%, #fb923c 68%, #fef08a 88%, #fef3c7 100%);
-      background-size: 240% 100%;
+      background-image: linear-gradient(108deg, #fef3c7 0%, #fde68a 22%, #fbbf24 44%, #fb923c 68%, #fef08a 88%, #fef3c7 100%);
     }
     body[data-theme="frost"] .brand-3d-face {
-      background: linear-gradient(108deg, #4338ca 0%, #6366f1 25%, #db2777 55%, #d97706 80%, #4338ca 100%);
-      background-size: 240% 100%;
+      background-image: linear-gradient(108deg, #4338ca 0%, #7c3aed 26%, #db2777 56%, #d97706 82%, #4338ca 100%);
+      filter: drop-shadow(0 2px 6px rgba(99, 102, 241, 0.18));
     }
     @keyframes brandMetallicFlow {
       0% { background-position: 0% 50%; }
@@ -578,8 +604,8 @@
     }
     .toolbar-actions {
       display: grid;
-      grid-template-columns: 1fr 1fr auto;
-      gap: 6px;
+      grid-template-columns: 1fr auto;
+      gap: 7px;
       width: 100%;
       padding-top: 2px;
     }
@@ -588,14 +614,14 @@
       background: linear-gradient(135deg, rgba(139, 92, 246, 0.24), rgba(236, 72, 153, 0.16));
       color: var(--text);
       border-radius: 9px;
-      padding: 7px 9px;
-      font-size: 11px;
+      padding: 7px 11px;
+      font-size: 11.5px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 5px;
+      gap: 6px;
       box-shadow: 0 4px 16px rgba(139, 92, 246, 0.2);
       transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
     }
@@ -605,29 +631,6 @@
       box-shadow: 0 6px 20px rgba(168, 85, 247, 0.34);
     }
     .btn-pdf-accent:active { transform: scale(0.97); }
-    .btn-story-accent {
-      border: 1px solid rgba(251, 191, 36, 0.48);
-      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(236, 72, 153, 0.2), rgba(56, 189, 248, 0.16));
-      color: #fef3c7;
-      border-radius: 9px;
-      padding: 7px 9px;
-      font-size: 11px;
-      font-weight: 700;
-      cursor: pointer;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 5px;
-      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.2);
-      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
-    }
-    body[data-theme="frost"] .btn-story-accent { color: #92400e; }
-    .btn-story-accent:hover {
-      filter: brightness(1.12);
-      transform: translateY(-1px);
-      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
-    }
-    .btn-story-accent:active { transform: scale(0.97); }
 
     .stats {
       display: grid;
@@ -971,53 +974,110 @@
       font-size: 11px;
     }
 
+    /* Luxury Blended Tabs, Search, Filter Bar & List Box */
     .controls {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 8px;
+      margin-bottom: 9px;
     }
-    .tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+    .tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
     .tab {
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.055), rgba(255, 255, 255, 0.015));
       color: var(--muted);
-      border-radius: 8px;
-      padding: 5px 9px;
+      border-radius: 11px;
+      padding: 6px 10px;
       font-size: 11px;
-      font-weight: 600;
+      font-weight: 700;
       cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+      transition: transform 0.18s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+    }
+    .tab:hover {
+      color: var(--text);
+      border-color: rgba(255, 255, 255, 0.22);
+      transform: translateY(-1px);
+    }
+    .tab:active { transform: scale(0.96); }
+    .tab .count-chip {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      color: inherit;
+      font-variant-numeric: tabular-nums;
+    }
+    body[data-theme="frost"] .tab .count-chip {
+      background: rgba(15, 23, 42, 0.08);
     }
     .tab.active {
-      background: var(--surface-strong);
-      border-color: var(--accent);
       color: var(--text);
+      border-color: var(--accent);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.22), rgba(236, 72, 153, 0.12));
+      box-shadow: 0 4px 16px rgba(168, 85, 247, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.18);
     }
-    .right-tools { display: flex; align-items: center; gap: 6px; flex: 1; justify-content: flex-end; min-width: 170px; }
+    .tab.active[data-tab="notFollowingBack"] {
+      border-color: rgba(244, 63, 94, 0.65);
+      background: linear-gradient(135deg, rgba(244, 63, 94, 0.24), rgba(239, 68, 68, 0.1));
+      box-shadow: 0 4px 16px rgba(244, 63, 94, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+    .tab.active[data-tab="youDontFollowBack"] {
+      border-color: rgba(56, 189, 248, 0.65);
+      background: linear-gradient(135deg, rgba(56, 189, 248, 0.24), rgba(59, 130, 246, 0.1));
+      box-shadow: 0 4px 16px rgba(56, 189, 248, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+    .tab.active[data-tab="mutuals"] {
+      border-color: rgba(52, 211, 153, 0.65);
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.24), rgba(6, 182, 212, 0.1));
+      box-shadow: 0 4px 16px rgba(16, 185, 129, 0.26), inset 0 1px 0 rgba(255, 255, 255, 0.15);
+    }
+    .tab.active .count-chip {
+      background: rgba(255, 255, 255, 0.18);
+    }
+    .right-tools { display: flex; align-items: center; gap: 7px; flex: 1; justify-content: flex-end; min-width: 170px; }
     #searchInput {
       flex: 1;
-      max-width: 210px;
-      padding: 6px 10px;
-      border-radius: 8px;
+      max-width: 240px;
+      padding: 7px 11px;
+      border-radius: 10px;
       border: 1px solid var(--border);
-      background: var(--surface);
+      background: linear-gradient(145deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.02));
       color: var(--text);
       font-size: 12px;
       outline: none;
+      transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    }
+    #searchInput:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 2px rgba(168, 85, 247, 0.22);
     }
 
     .list-box {
       border: 1px solid var(--border);
-      border-radius: 10px;
-      background: var(--surface);
-      padding: 9px;
-      max-height: 155px;
+      border-radius: 13px;
+      background: linear-gradient(160deg, rgba(255, 255, 255, 0.045), rgba(255, 255, 255, 0.015));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+      padding: 10px;
+      max-height: 165px;
       overflow-y: auto;
       display: flex;
       flex-wrap: wrap;
-      gap: 6px;
+      gap: 7px;
+    }
+    body[data-theme="frost"] .list-box {
+      background: linear-gradient(160deg, #ffffff, #f8faff);
+      box-shadow: 0 4px 16px rgba(15, 23, 42, 0.04);
     }
     /* #3 Date-Wise Unfollower & Growth Timeline Panel */
     .timeline-card {
@@ -1219,47 +1279,71 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 6px;
+      gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 7px;
+      margin-bottom: 8px;
     }
     .vf-group {
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      padding: 3px;
+      padding: 3.5px;
       border-radius: 999px;
-      border: 1px solid var(--border);
-      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.22);
+    }
+    body[data-theme="frost"] .vf-group {
+      border-color: rgba(15, 23, 42, 0.12);
+      background: #ffffff;
+      box-shadow: 0 3px 10px rgba(15, 23, 42, 0.06);
     }
     .vf-pill {
       border: none;
       background: transparent;
       color: var(--muted);
-      font-size: 10.5px;
+      font-size: 11px;
       font-weight: 700;
-      padding: 3.5px 9px;
+      padding: 4.5px 10px;
       border-radius: 999px;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
-      gap: 4px;
-      transition: background 0.18s ease, color 0.18s ease, box-shadow 0.18s ease;
+      gap: 6px;
+      transition: background 0.2s ease, color 0.2s ease, box-shadow 0.2s ease, transform 0.15s ease;
     }
     .vf-pill:hover { color: var(--text); }
+    .vf-pill:active { transform: scale(0.96); }
+    .vf-count {
+      font-size: 10px;
+      font-weight: 800;
+      padding: 1px 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      font-variant-numeric: tabular-nums;
+    }
+    body[data-theme="frost"] .vf-count {
+      background: rgba(15, 23, 42, 0.08);
+    }
     .vf-pill.active {
-      background: var(--surface-strong);
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.28), rgba(236, 72, 153, 0.18));
       color: var(--text);
-      box-shadow: inset 0 0 0 1px var(--accent);
+      box-shadow: inset 0 0 0 1px var(--accent), 0 3px 12px rgba(168, 85, 247, 0.28);
+    }
+    .vf-pill.active .vf-count {
+      background: rgba(255, 255, 255, 0.18);
     }
     .vf-pill.vf-verified.active {
-      background: rgba(0, 149, 246, 0.2);
-      color: #7dd3fc;
-      box-shadow: inset 0 0 0 1px rgba(0, 149, 246, 0.65), 0 0 12px rgba(0, 149, 246, 0.22);
+      background: linear-gradient(135deg, rgba(0, 149, 246, 0.32), rgba(56, 189, 248, 0.18));
+      color: #bae6fd;
+      box-shadow: inset 0 0 0 1px rgba(0, 149, 246, 0.78), 0 3px 16px rgba(0, 149, 246, 0.34);
     }
-    body[data-theme="frost"] .vf-pill.vf-verified.active { color: #0284c7; }
+    body[data-theme="frost"] .vf-pill.vf-verified.active {
+      color: #0369a1;
+      background: rgba(0, 149, 246, 0.14);
+    }
     .vf-hint {
-      font-size: 10px;
+      font-size: 10.5px;
       color: var(--muted);
     }
     .verified-badge {
@@ -1479,8 +1563,7 @@
       <select id="historySelect" class="mini-select"></select>
     </div>
     <div class="toolbar-actions">
-      <button id="pdfBtn" class="btn-pdf-accent">✦ Download PDF</button>
-      <button id="storyCardBtn" class="btn-story-accent">◈ Story Card</button>
+      <button id="pdfBtn" class="btn-pdf-accent">✦ Download PDF Report</button>
       <button id="switchFreeBtn" class="btn-ghost" title="Preview Free view">Free View</button>
     </div>
   </div>
@@ -1530,7 +1613,7 @@
     </div>
     <div class="stat metric-ratio">
       <div class="stat-val blue" id="metricFanRatio">0x</div>
-      <div class="stat-lbl">Follower/Following ratio</div>
+      <div class="stat-lbl">Fan ratio</div>
       <div class="mini-gauge"><div id="gaugeFanRatio" class="mini-gauge-fill gauge-blue"></div></div>
     </div>
   </div>
@@ -1596,28 +1679,25 @@
 
   <div class="controls">
     <div class="tabs">
-      <button class="tab active" data-tab="notFollowingBack">Don't follow back (<span id="tabNfbCount">0</span>)</button>
-      <button class="tab" data-tab="youDontFollowBack">You don't follow back (<span id="tabYdfbCount">0</span>)</button>
-      <button class="tab" data-tab="mutuals">Mutuals (<span id="tabMutCount">0</span>)</button>
+      <button class="tab active" data-tab="notFollowingBack"><span>Don't follow back</span><span class="count-chip" id="tabNfbCount">0</span></button>
+      <button class="tab" data-tab="youDontFollowBack"><span>You don't follow back</span><span class="count-chip" id="tabYdfbCount">0</span></button>
+      <button class="tab" data-tab="mutuals"><span>Mutuals</span><span class="count-chip" id="tabMutCount">0</span></button>
     </div>
     <div class="right-tools">
       <input id="searchInput" placeholder="Search all lists (@username or name)..." />
-      <button id="copyListBtn" class="btn-ghost" title="Copy visible usernames">Copy</button>
-      <button id="exportCsvBtn" class="btn-ghost" title="Export visible list as CSV">CSV</button>
-      <button id="downloadListBtn" class="btn-ghost">🔒 PDF</button>
+      <button id="downloadListBtn" class="btn-pdf-accent">🔒 Download PDF</button>
     </div>
   </div>
 
   <div class="verified-filter-bar" id="verifiedFilterBar">
     <div class="vf-group">
-      <button type="button" class="vf-pill active" data-vf="all">All (<span id="vfAllCount">0</span>)</button>
-      <button type="button" class="vf-pill vf-verified" data-vf="verified">✓ Verified (<span id="vfVerifiedCount">0</span>)</button>
-      <button type="button" class="vf-pill" data-vf="normal">Normal (<span id="vfNormalCount">0</span>)</button>
-      <button type="button" class="vf-pill vf-safe" data-vf="safe">★ Safe (<span id="vfSafeCount">0</span>)</button>
+      <button type="button" class="vf-pill active" data-vf="all"><span>All</span><span class="vf-count" id="vfAllCount">0</span></button>
+      <button type="button" class="vf-pill vf-verified" data-vf="verified"><span>✓ Verified</span><span class="vf-count" id="vfVerifiedCount">0</span></button>
+      <button type="button" class="vf-pill" data-vf="normal"><span>Normal</span><span class="vf-count" id="vfNormalCount">0</span></button>
     </div>
     <div style="display:flex;align-items:center;gap:6px;">
-      <button type="button" id="clearCheckedBtn" class="vf-clear-btn">Clear ✓ (<span id="checkedCount">0</span>)</button>
-      <span class="vf-hint" id="vfHintText">✓ mark done · ☆ hide to safe list</span>
+      <button type="button" id="clearCheckedBtn" class="vf-clear-btn">Clear ✓ <span id="checkedCount">0</span></button>
+      <span class="vf-hint" id="vfHintText">Filter verified vs normal accounts</span>
     </div>
   </div>
 
@@ -1676,7 +1756,6 @@
 
   <script src="galaxy.bundle.js"></script>
   <script src="pdf.bundle.js"></script>
-  <script src="storyCard.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>
