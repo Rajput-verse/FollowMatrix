@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "FOLLOWMATRIX",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "See who doesn't follow you back & who you don't follow back on Instagram — 3D galaxy directly inside the extension.",
   "icons": {
     "16": "icons/icon16.png",

@@ -375,7 +375,9 @@ async function fetchIgList(userId, kind, csrfToken, onProgress) {
         username: u.username,
         pk,
         full_name: u.full_name || "",
-        is_verified: Boolean(u.is_verified),
+        is_verified: Boolean(
+          u.is_verified || u.verified || u.is_verified_by_mv4b || u.show_blue_badge
+        ),
       });
     }
 
@@ -391,6 +393,150 @@ async function fetchIgList(userId, kind, csrfToken, onProgress) {
   } while (nextMaxId);
 
   return results;
+}
+
+async function fetchUserVerifiedStatus(user, csrfToken) {
+  const headers = {
+    "x-ig-app-id": IG_APP_ID,
+    "x-csrftoken": csrfToken,
+    "x-requested-with": "XMLHttpRequest",
+  };
+
+  if (user?.pk) {
+    try {
+      const res = await fetch(
+        `https://www.instagram.com/api/v1/users/${encodeURIComponent(user.pk)}/info/`,
+        { credentials: "include", headers }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        if (data?.user && typeof data.user.is_verified === "boolean") {
+          return {
+            is_verified: data.user.is_verified,
+            full_name: data.user.full_name || user.full_name || "",
+          };
+        }
+      }
+    } catch {
+      // Fall through to web_profile_info
+    }
+  }
+
+  if (user?.username) {
+    try {
+      const res = await fetch(
+        `https://www.instagram.com/api/v1/users/web_profile_info/?username=${encodeURIComponent(
+          user.username
+        )}`,
+        { credentials: "include", headers }
+      );
+      if (res.ok) {
+        const data = await res.json();
+        const u = data?.data?.user;
+        if (u && typeof u.is_verified === "boolean") {
+          return {
+            is_verified: u.is_verified,
+            full_name: u.full_name || user.full_name || "",
+          };
+        }
+      }
+    } catch {
+      // Ignore individual lookup errors
+    }
+  }
+
+  return null;
+}
+
+let isEnrichingVerified = false;
+
+async function enrichSnapshotVerifiedFlags(state, forceCheck = false) {
+  if (isEnrichingVerified || !state?.profiles) return false;
+  isEnrichingVerified = true;
+  try {
+    const activeId =
+      state.activeProfileId && state.profiles[state.activeProfileId]
+        ? state.activeProfileId
+        : Object.keys(state.profiles)[0];
+    const profile = activeId ? state.profiles[activeId] : null;
+    const snap = profile?.snapshots?.[0];
+    if (!snap) return false;
+    if (snap._verifiedEnriched && !forceCheck) return false;
+
+    const csrfToken = await getIgCookie("csrftoken");
+    if (!csrfToken) return false;
+
+    const allGroups = [
+      ...(snap.notFollowingBack || []),
+      ...(snap.youDontFollowBack || []),
+      ...(snap.mutuals || []),
+    ];
+    const anyAlreadyTrue = allGroups.some((u) => u && u.is_verified === true);
+    if (anyAlreadyTrue && !forceCheck) {
+      snap._verifiedEnriched = true;
+      await saveState(state);
+      return false;
+    }
+
+    // Prioritize Don't Follow Back + You Don't Follow Back first, plus up to 60 mutuals
+    const targets = [
+      ...(snap.notFollowingBack || []),
+      ...(snap.youDontFollowBack || []),
+      ...(snap.mutuals || []).slice(0, 60),
+    ].filter((u) => u && u.username && !u.is_verified);
+
+    if (targets.length === 0) {
+      snap._verifiedEnriched = true;
+      await saveState(state);
+      return false;
+    }
+
+    const verifiedMap = new Map();
+    const BATCH = 6;
+    for (let i = 0; i < targets.length; i += BATCH) {
+      const slice = targets.slice(i, i + BATCH);
+      const results = await Promise.all(
+        slice.map(async (u) => ({
+          key: u.username.toLowerCase(),
+          info: await fetchUserVerifiedStatus(u, csrfToken),
+        }))
+      );
+      for (const r of results) {
+        if (r.info) verifiedMap.set(r.key, r.info);
+      }
+      if (i + BATCH < targets.length) await sleep(120);
+    }
+
+    let changed = false;
+    const applyTo = (arr) => {
+      for (const u of arr || []) {
+        const info = verifiedMap.get(u.username.toLowerCase());
+        if (!info) continue;
+        if (u.is_verified !== info.is_verified) {
+          u.is_verified = info.is_verified;
+          changed = true;
+        }
+        if (!u.full_name && info.full_name) {
+          u.full_name = info.full_name;
+          changed = true;
+        }
+      }
+    };
+
+    applyTo(snap.notFollowingBack);
+    applyTo(snap.youDontFollowBack);
+    applyTo(snap.mutuals);
+    applyTo(snap.followers);
+    snap._verifiedEnriched = true;
+
+    await saveState(state);
+    if (changed) {
+      chrome.runtime.sendMessage({ type: "STATE_UPDATED", state }).catch(() => {});
+    }
+    return changed;
+  } finally {
+    isEnrichingVerified = false;
+  }
 }
 
 async function runSync(tabId) {
@@ -494,6 +640,7 @@ async function runSync(tabId) {
     }
 
     await saveState(state);
+    await enrichSnapshotVerifiedFlags(state, false).catch(() => {});
 
     trackBackendEvent(state, {
       eventType: "sync_completed",
@@ -556,6 +703,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then((state) => {
         sendResponse({ isSyncing, text: currentStatus, state });
         backfillLocalSnapshotsToAdmin(state).catch(() => {});
+        enrichSnapshotVerifiedFlags(state, false).catch(() => {});
       });
     return true;
   }

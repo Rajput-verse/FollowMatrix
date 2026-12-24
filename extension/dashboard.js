@@ -613,6 +613,11 @@ switchFreeBtn.addEventListener("click", () => {
 });
 
 chrome.runtime.onMessage.addListener((msg) => {
+  if (msg?.type === "STATE_UPDATED" && msg.state) {
+    appState = msg.state;
+    renderAll();
+    return;
+  }
   if (msg?.type !== "SYNC_STATUS") return;
   showStatus(msg.text, Boolean(msg.error || msg.text?.startsWith("Error")));
   if (msg.isSyncing) {
