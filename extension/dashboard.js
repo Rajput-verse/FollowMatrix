@@ -5,6 +5,12 @@ const sidePanelBtn = document.getElementById("sidePanelBtn");
 const upgradeBtn = document.getElementById("upgradeBtn");
 const teaserUpgradeBtn = document.getElementById("teaserUpgradeBtn");
 const planBadge = document.getElementById("planBadge");
+const healthGradeBadge = document.getElementById("healthGradeBadge");
+const healthGradeText = document.getElementById("healthGradeText");
+const unfollowerAlert = document.getElementById("unfollowerAlert");
+const unfollowerAlertText = document.getElementById("unfollowerAlertText");
+const unfollowerInspectBtn = document.getElementById("unfollowerInspectBtn");
+const unfollowerDismissBtn = document.getElementById("unfollowerDismissBtn");
 const statusBar = document.getElementById("statusBar");
 const syncedAtText = document.getElementById("syncedAtText");
 
@@ -42,6 +48,11 @@ const searchInput = document.getElementById("searchInput");
 const downloadListBtn = document.getElementById("downloadListBtn");
 const userList = document.getElementById("userList");
 const tabButtons = Array.from(document.querySelectorAll(".tab"));
+const vfButtons = Array.from(document.querySelectorAll(".vf-pill"));
+const vfAllCount = document.getElementById("vfAllCount");
+const vfVerifiedCount = document.getElementById("vfVerifiedCount");
+const vfNormalCount = document.getElementById("vfNormalCount");
+const vfHintText = document.getElementById("vfHintText");
 const modePills = Array.from(document.querySelectorAll(".mode-pill"));
 
 const proModal = document.getElementById("proModal");
@@ -64,6 +75,120 @@ planOptButtons.forEach((btn) => {
 let appState = null;
 let selectedSnapshotIndex = 0;
 let activeTab = "notFollowingBack";
+let activeVerifiedFilter = "all";
+let latestNewUnfollowers = new Set();
+let dismissedAlertKey = "";
+
+// #3 Smooth 60fps rolling number counter (tracks last value per element)
+const counterState = new WeakMap();
+function animateCounter(el, targetValue, opts = {}) {
+  if (!el) return;
+  const { decimals = 0, suffix = "", duration = 520 } = opts;
+  const target = Number(targetValue) || 0;
+  const prev = counterState.get(el);
+  if (prev && prev.raf) cancelAnimationFrame(prev.raf);
+
+  const startVal = prev ? prev.val : 0;
+  const format = (v) =>
+    decimals > 0 ? `${v.toFixed(decimals)}${suffix}` : `${Math.round(v)}${suffix}`;
+
+  if (Math.abs(target - startVal) < 0.001) {
+    el.textContent = format(target);
+    counterState.set(el, { val: target, raf: 0 });
+    return;
+  }
+
+  const startTime = performance.now();
+  const state = { val: startVal, raf: 0 };
+  counterState.set(el, state);
+
+  function tick(now) {
+    const t = Math.min(1, (now - startTime) / duration);
+    const eased = 1 - Math.pow(1 - t, 3);
+    const current = startVal + (target - startVal) * eased;
+    state.val = current;
+    el.textContent = format(current);
+    if (t < 1) {
+      state.raf = requestAnimationFrame(tick);
+    } else {
+      state.val = target;
+      state.raf = 0;
+      el.textContent = format(target);
+    }
+  }
+  state.raf = requestAnimationFrame(tick);
+}
+
+// #5 Account Health Grade Calculator
+function updateHealthGrade(snap) {
+  if (!healthGradeBadge || !healthGradeText) return;
+  if (!snap || (snap.followersCount === 0 && snap.followingCount === 0)) {
+    healthGradeBadge.classList.remove("visible");
+    return;
+  }
+  const mutLen = (snap.mutuals || []).length;
+  const followBackRate =
+    snap.followingCount > 0 ? Math.round((mutLen / snap.followingCount) * 100) : 100;
+
+  healthGradeBadge.classList.remove("grade-s", "grade-a", "grade-b", "grade-c", "grade-d");
+  let cls = "grade-d";
+  let label = `D · Imbalanced (${followBackRate}%)`;
+  if (followBackRate >= 90) {
+    cls = "grade-s";
+    label = `S+ · Elite Circle (${followBackRate}%)`;
+  } else if (followBackRate >= 75) {
+    cls = "grade-a";
+    label = `A+ · Strong Ratio (${followBackRate}%)`;
+  } else if (followBackRate >= 55) {
+    cls = "grade-b";
+    label = `B+ · Balanced (${followBackRate}%)`;
+  } else if (followBackRate >= 35) {
+    cls = "grade-c";
+    label = `C · Needs Cleanup (${followBackRate}%)`;
+  }
+  healthGradeBadge.classList.add("visible", cls);
+  healthGradeText.textContent = label;
+}
+
+// #7 Slide-In Unfollower Alert Banner
+function updateUnfollowerAlert(snap, diff) {
+  if (!unfollowerAlert || !unfollowerAlertText) return;
+  if (!snap || !diff) {
+    latestNewUnfollowers = new Set();
+    unfollowerAlert.classList.remove("visible", "danger", "positive");
+    return;
+  }
+  latestNewUnfollowers = new Set(diff.newUnfollowers.map((u) => u.toLowerCase()));
+  const alertKey = `${snap.id || snap.syncedAt}:${diff.newUnfollowers.join(",")}:${diff.newFollowers.length}`;
+  if (dismissedAlertKey === alertKey) {
+    unfollowerAlert.classList.remove("visible");
+    return;
+  }
+
+  unfollowerAlert.dataset.alertKey = alertKey;
+  unfollowerAlert.classList.remove("danger", "positive");
+
+  if (diff.newUnfollowers.length > 0) {
+    const preview = diff.newUnfollowers
+      .slice(0, 3)
+      .map((u) => `@${u}`)
+      .join(", ");
+    const more = diff.newUnfollowers.length > 3 ? ` +${diff.newUnfollowers.length - 3}` : "";
+    unfollowerAlertText.innerHTML = `<strong>⚠ ${diff.newUnfollowers.length} new unfollower${
+      diff.newUnfollowers.length === 1 ? "" : "s"
+    }:</strong> <span>${preview}${more}</span>`;
+    unfollowerInspectBtn.style.display = "inline-block";
+    unfollowerAlert.classList.add("visible", "danger");
+  } else if (diff.newFollowers.length > 0) {
+    unfollowerAlertText.innerHTML = `<strong>✦ +${diff.newFollowers.length} new follower${
+      diff.newFollowers.length === 1 ? "" : "s"
+    }</strong> <span>· 0 unfollowers since last scan</span>`;
+    unfollowerInspectBtn.style.display = "none";
+    unfollowerAlert.classList.add("visible", "positive");
+  } else {
+    unfollowerAlert.classList.remove("visible");
+  }
+}
 
 if (!chrome.sidePanel || window.innerWidth < 540) {
   sidePanelBtn.style.display = "none";
@@ -233,8 +358,29 @@ function createVerifiedBadgeElement() {
 
 function renderList() {
   const snap = getCurrentSnapshot();
-  const entries = getFilteredUsers();
+  const rawEntries = getFilteredUsers();
   const q = searchInput.value.trim();
+
+  // #2 Update Verified / Normal filter counts
+  const verifiedTotal = rawEntries.filter((e) => Boolean(e.user?.is_verified)).length;
+  const normalTotal = rawEntries.length - verifiedTotal;
+  if (vfAllCount) vfAllCount.textContent = String(rawEntries.length);
+  if (vfVerifiedCount) vfVerifiedCount.textContent = String(verifiedTotal);
+  if (vfNormalCount) vfNormalCount.textContent = String(normalTotal);
+  if (vfHintText) {
+    vfHintText.textContent =
+      verifiedTotal > 0
+        ? `${verifiedTotal} verified account${verifiedTotal === 1 ? "" : "s"} in view`
+        : "No verified accounts in this view";
+  }
+  vfButtons.forEach((b) => b.classList.toggle("active", b.dataset.vf === activeVerifiedFilter));
+
+  const entries = rawEntries.filter((e) => {
+    if (activeVerifiedFilter === "verified") return Boolean(e.user?.is_verified);
+    if (activeVerifiedFilter === "normal") return !e.user?.is_verified;
+    return true;
+  });
+
   userList.innerHTML = "";
 
   if (!snap) {
@@ -244,9 +390,17 @@ function renderList() {
   }
 
   if (entries.length === 0) {
-    userList.innerHTML = q
-      ? `<span style="font-size:12px;color:var(--muted);">No accounts matched "${q}" across any section.</span>`
-      : '<span style="font-size:12px;color:var(--muted);">No matching accounts in this tab.</span>';
+    if (activeVerifiedFilter === "verified") {
+      userList.innerHTML =
+        '<span style="font-size:12px;color:var(--muted);">No verified accounts found in this list.</span>';
+    } else if (activeVerifiedFilter === "normal") {
+      userList.innerHTML =
+        '<span style="font-size:12px;color:var(--muted);">Only verified accounts in this list.</span>';
+    } else {
+      userList.innerHTML = q
+        ? `<span style="font-size:12px;color:var(--muted);">No accounts matched "${q}" across any section.</span>`
+        : '<span style="font-size:12px;color:var(--muted);">No matching accounts in this tab.</span>';
+    }
     return;
   }
 
@@ -260,7 +414,8 @@ function renderList() {
 
   for (const { user: u, section, tone } of entries) {
     const a = document.createElement("a");
-    a.className = `pill ${tone}`;
+    const isFreshUnfollower = latestNewUnfollowers.has(u.username.toLowerCase());
+    a.className = `pill ${tone}${isFreshUnfollower ? " unfollow-flash" : ""}`;
     a.href = `https://www.instagram.com/${encodeURIComponent(u.username)}/`;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
@@ -361,14 +516,16 @@ function renderAll() {
     syncedAtText.textContent = activeProfile
       ? `@${formatProfileHandle(activeProfile.username)}`
       : "100% local in-extension analytics";
-    statFollowers.textContent = "0";
-    statFollowing.textContent = "0";
-    statNotFollowingBack.textContent = "0";
-    statYouDontFollowBack.textContent = "0";
-    statMutuals.textContent = "0";
+    animateCounter(statFollowers, 0);
+    animateCounter(statFollowing, 0);
+    animateCounter(statNotFollowingBack, 0);
+    animateCounter(statYouDontFollowBack, 0);
+    animateCounter(statMutuals, 0);
     tabNfbCount.textContent = "0";
     tabYdfbCount.textContent = "0";
     tabMutCount.textContent = "0";
+    updateHealthGrade(null);
+    updateUnfollowerAlert(null, null);
     emptyState.style.display = "flex";
     historyDiffBox.classList.remove("visible");
     renderBarGraph(null);
@@ -388,15 +545,20 @@ function renderAll() {
   const ydfb = snap.youDontFollowBack || [];
   const mut = snap.mutuals || [];
 
-  statFollowers.textContent = String(snap.followersCount ?? 0);
-  statFollowing.textContent = String(snap.followingCount ?? 0);
-  statNotFollowingBack.textContent = String(nfb.length);
-  statYouDontFollowBack.textContent = String(ydfb.length);
-  statMutuals.textContent = String(mut.length);
+  animateCounter(statFollowers, snap.followersCount ?? 0);
+  animateCounter(statFollowing, snap.followingCount ?? 0);
+  animateCounter(statNotFollowingBack, nfb.length);
+  animateCounter(statYouDontFollowBack, ydfb.length);
+  animateCounter(statMutuals, mut.length);
 
   tabNfbCount.textContent = String(nfb.length);
   tabYdfbCount.textContent = String(ydfb.length);
   tabMutCount.textContent = String(mut.length);
+
+  updateHealthGrade(snap);
+  const prevSnap = snaps[selectedSnapshotIndex + 1];
+  const diff = computeHistoryDiff(snap, prevSnap);
+  updateUnfollowerAlert(snap, diff);
 
   renderBarGraph(snap);
 
@@ -410,17 +572,15 @@ function renderAll() {
       1
     );
     const reciprocity = Math.round((mut.length / totalUnique) * 100);
-    const fanRatio =
+    const fanRatioNum =
       snap.followingCount > 0
-        ? (snap.followersCount / snap.followingCount).toFixed(2)
-        : String(snap.followersCount);
+        ? snap.followersCount / snap.followingCount
+        : snap.followersCount;
 
-    metricFollowBackRate.textContent = `${followBackRate}%`;
-    metricReciprocity.textContent = `${reciprocity}%`;
-    metricFanRatio.textContent = `${fanRatio}x`;
+    animateCounter(metricFollowBackRate, followBackRate, { suffix: "%" });
+    animateCounter(metricReciprocity, reciprocity, { suffix: "%" });
+    animateCounter(metricFanRatio, fanRatioNum, { decimals: 2, suffix: "x" });
 
-    const prevSnap = snaps[selectedSnapshotIndex + 1];
-    const diff = computeHistoryDiff(snap, prevSnap);
     if (diff) {
       historyDiffBox.classList.add("visible");
       historyDiffBox.innerHTML = `<b>Since previous scan:</b> <span class="red">-${diff.newUnfollowers.length} unfollowed</span> (${
@@ -740,5 +900,55 @@ chrome.runtime.sendMessage({ type: "GET_SYNC_STATE" }, (res) => {
     targetHx = 50;
     targetHy = 32;
     if (!rafId) rafId = requestAnimationFrame(applyTransform);
+  });
+})();
+
+// #2 Verified / Normal Filter Pill Listeners
+vfButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    activeVerifiedFilter = btn.dataset.vf || "all";
+    renderList();
+  });
+});
+
+// #7 Unfollower Alert Banner Inspect & Dismiss
+if (unfollowerInspectBtn) {
+  unfollowerInspectBtn.addEventListener("click", () => {
+    activeTab = "notFollowingBack";
+    activeVerifiedFilter = "all";
+    searchInput.value = "";
+    tabButtons.forEach((b) =>
+      b.classList.toggle("active", b.dataset.tab === "notFollowingBack")
+    );
+    renderList();
+    userList.scrollIntoView({ behavior: "smooth", block: "center" });
+  });
+}
+if (unfollowerDismissBtn) {
+  unfollowerDismissBtn.addEventListener("click", () => {
+    dismissedAlertKey = unfollowerAlert?.dataset?.alertKey || "";
+    unfollowerAlert?.classList.remove("visible");
+  });
+}
+
+// #1 Linear/Apple Cursor-Following Neon Spotlight on Stat & Metric Cards (60fps, zero lag)
+(function initSpotlightCards() {
+  const cards = Array.from(document.querySelectorAll(".stat"));
+  cards.forEach((card) => {
+    let raf = 0;
+    let mx = -200;
+    let my = -200;
+    card.addEventListener("pointermove", (e) => {
+      const rect = card.getBoundingClientRect();
+      mx = e.clientX - rect.left;
+      my = e.clientY - rect.top;
+      if (!raf) {
+        raf = requestAnimationFrame(() => {
+          raf = 0;
+          card.style.setProperty("--mx", `${mx.toFixed(1)}px`);
+          card.style.setProperty("--my", `${my.toFixed(1)}px`);
+        });
+      }
+    });
   });
 })();
