@@ -80,26 +80,152 @@
     }
 
     .header {
+      position: relative;
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 8px;
       flex-wrap: wrap;
-      margin-bottom: 10px;
+      margin-bottom: 11px;
+      padding: 4px 0 2px;
+      isolation: isolate;
     }
-    .brand-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-    .brand {
-      font-size: 18px;
-      font-weight: 800;
-      letter-spacing: 0.02em;
+    .header::before {
+      content: "";
+      position: absolute;
+      inset: -14px -14px -8px -14px;
+      z-index: -1;
+      pointer-events: none;
+      background: radial-gradient(
+        ellipse 62% 95% at 18% 35%,
+        rgba(168, 85, 247, 0.22),
+        rgba(236, 72, 153, 0.1) 42%,
+        transparent 74%
+      );
+    }
+    body[data-theme="cyber"] .header::before {
+      background: radial-gradient(ellipse 62% 95% at 18% 35%, rgba(6, 182, 212, 0.24), rgba(59, 130, 246, 0.1) 42%, transparent 74%);
+    }
+    body[data-theme="emerald"] .header::before {
+      background: radial-gradient(ellipse 62% 95% at 18% 35%, rgba(16, 185, 129, 0.24), rgba(132, 204, 22, 0.08) 42%, transparent 74%);
+    }
+    body[data-theme="royal"] .header::before {
+      background: radial-gradient(ellipse 62% 95% at 18% 35%, rgba(245, 158, 11, 0.24), rgba(253, 224, 71, 0.09) 42%, transparent 74%);
+    }
+    body[data-theme="frost"] .header::before {
+      background: radial-gradient(ellipse 62% 95% at 18% 35%, rgba(99, 102, 241, 0.14), rgba(236, 72, 153, 0.07) 42%, transparent 74%);
+    }
+    .brand-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
+    .brand-stage {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      perspective: 460px;
+      cursor: default;
+    }
+    .brand-prism {
+      width: 28px;
+      height: 28px;
+      border-radius: 9px;
+      padding: 1.5px;
       background: var(--accent-grad);
+      box-shadow:
+        0 4px 14px rgba(168, 85, 247, 0.42),
+        inset 0 1px 1px rgba(255, 255, 255, 0.45);
+      transform: rotateY(-14deg) rotateX(10deg);
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      flex-shrink: 0;
+    }
+    .brand-prism img {
+      width: 100%;
+      height: 100%;
+      border-radius: 7.5px;
+      display: block;
+      object-fit: cover;
+      background: #080914;
+    }
+    .brand-stage:hover .brand-prism {
+      transform: rotateY(10deg) rotateX(-6deg) scale(1.06);
+    }
+    .brand-3d {
+      position: relative;
+      display: inline-block;
+      font-size: 21px;
+      font-weight: 900;
+      letter-spacing: 0.09em;
+      line-height: 1.05;
+      transform: rotateX(14deg) rotateY(-5deg);
+      transform-style: preserve-3d;
+      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+    }
+    .brand-stage:hover .brand-3d {
+      transform: rotateX(2deg) rotateY(0deg) translateY(-1px);
+    }
+    .brand-3d::before {
+      content: attr(data-text);
+      position: absolute;
+      inset: 0;
+      z-index: 0;
+      color: transparent;
+      text-shadow:
+        0 1px 0 rgba(76, 29, 149, 0.95),
+        0 2px 0 rgba(59, 18, 120, 0.92),
+        0 3px 0 rgba(42, 12, 88, 0.88),
+        0 4px 0 rgba(24, 8, 56, 0.82),
+        0 8px 16px rgba(168, 85, 247, 0.42),
+        0 0 22px rgba(236, 72, 153, 0.24);
+      pointer-events: none;
+    }
+    body[data-theme="frost"] .brand-3d::before {
+      text-shadow:
+        0 1px 0 rgba(99, 102, 241, 0.55),
+        0 2px 0 rgba(79, 70, 229, 0.45),
+        0 3px 0 rgba(67, 56, 202, 0.32),
+        0 6px 14px rgba(99, 102, 241, 0.25);
+    }
+    .brand-3d-face {
+      position: relative;
+      z-index: 1;
+      display: inline-block;
+      background: linear-gradient(
+        110deg,
+        #e879f9 0%,
+        #fb7185 26%,
+        #fde047 50%,
+        #c084fc 74%,
+        #e879f9 100%
+      );
+      background-size: 220% 100%;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
+      animation: brandMetallicFlow 5.5s linear infinite;
+    }
+    body[data-theme="cyber"] .brand-3d-face {
+      background: linear-gradient(110deg, #67e8f9 0%, #38bdf8 30%, #f472b6 55%, #818cf8 80%, #67e8f9 100%);
+      background-size: 220% 100%;
+    }
+    body[data-theme="emerald"] .brand-3d-face {
+      background: linear-gradient(110deg, #6ee7b7 0%, #34d399 30%, #bef264 55%, #2dd4bf 80%, #6ee7b7 100%);
+      background-size: 220% 100%;
+    }
+    body[data-theme="royal"] .brand-3d-face {
+      background: linear-gradient(110deg, #fde68a 0%, #fbbf24 30%, #fb923c 55%, #fef08a 80%, #fde68a 100%);
+      background-size: 220% 100%;
+    }
+    body[data-theme="frost"] .brand-3d-face {
+      background: linear-gradient(110deg, #4f46e5 0%, #db2777 35%, #d97706 65%, #4f46e5 100%);
+      background-size: 220% 100%;
+    }
+    @keyframes brandMetallicFlow {
+      0% { background-position: 0% 50%; }
+      100% { background-position: 220% 50%; }
     }
     .plan-badge {
       font-size: 10px;
       font-weight: 700;
-      padding: 3px 8px;
+      padding: 3px 9px;
       border-radius: 999px;
       border: 1px solid var(--border);
       background: var(--surface);
@@ -109,6 +235,7 @@
       background: var(--accent-grad);
       color: #fff;
       border-color: transparent;
+      box-shadow: 0 3px 12px rgba(236, 72, 153, 0.35);
     }
     .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
 
@@ -583,8 +710,14 @@
   <div class="header">
     <div>
       <div class="brand-row">
-        <span class="brand">FOLLOWMATRIX</span>
-        <span style="font-size:10px;color:var(--muted);font-weight:700;padding:2px 6px;border-radius:999px;border:1px solid var(--border);">v2.2</span>
+        <div class="brand-stage">
+          <span class="brand-prism">
+            <img src="icons/icon48.png" alt="" />
+          </span>
+          <span class="brand-3d" data-text="FOLLOWMATRIX">
+            <span class="brand-3d-face">FOLLOWMATRIX</span>
+          </span>
+        </div>
         <span id="planBadge" class="plan-badge">FREE · 5/5 left</span>
       </div>
       <div class="sub" id="syncedAtText">Local in-extension analytics</div>
