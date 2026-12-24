@@ -617,6 +617,8 @@
       padding: 7px 11px;
       font-size: 11.5px;
       font-weight: 700;
+      white-space: nowrap;
+      flex-shrink: 0;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
@@ -1396,15 +1398,66 @@
       margin-bottom: 8px;
     }
     .vf-group {
-      display: inline-flex;
+      display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 4px;
       padding: 3.5px;
-      border-radius: 999px;
+      border-radius: 14px;
       border: 1px solid rgba(255, 255, 255, 0.14);
       background: linear-gradient(135deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
       box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 4px 16px rgba(0, 0, 0, 0.22);
+      max-width: 100%;
     }
+    .vf-group.sent-grid {
+      width: 100%;
+      display: grid;
+      grid-template-columns: repeat(4, minmax(0, 1fr));
+      gap: 4px;
+    }
+    .vf-group.sent-grid .vf-pill {
+      justify-content: center;
+      padding: 5px 4px;
+      font-size: 10px;
+      gap: 3px;
+      white-space: nowrap;
+    }
+    .sent-tools-row {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      width: 100%;
+      margin-bottom: 8px;
+    }
+    .sent-tools-row.visible { display: flex; }
+    .sent-check-input {
+      flex: 1;
+      min-width: 0;
+      padding: 6.5px 10px;
+      border-radius: 10px;
+      border: 1px solid rgba(251, 191, 36, 0.32);
+      background: linear-gradient(145deg, rgba(245, 158, 11, 0.08), rgba(255, 255, 255, 0.02));
+      color: var(--text);
+      font-size: 11.5px;
+      outline: none;
+    }
+    .sent-check-input:focus {
+      border-color: rgba(251, 191, 36, 0.72);
+      box-shadow: 0 0 0 2px rgba(245, 158, 11, 0.2);
+    }
+    .btn-sent-check {
+      border: 1px solid rgba(251, 191, 36, 0.55);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.26), rgba(168, 85, 247, 0.18));
+      color: var(--text);
+      border-radius: 9px;
+      padding: 6.5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+    .btn-sent-check:hover { filter: brightness(1.12); }
+    .btn-sent-check:disabled { opacity: 0.55; cursor: wait; }
     body[data-theme="frost"] .vf-group {
       border-color: rgba(15, 23, 42, 0.12);
       background: #ffffff;
@@ -1815,13 +1868,20 @@
   </div>
 
   <div class="verified-filter-bar" id="sentFilterBar" style="display:none;">
-    <div class="vf-group">
+    <div class="vf-group sent-grid">
       <button type="button" class="vf-pill active" data-sf="all"><span>All</span><span class="vf-count" id="sfAllCount">0</span></button>
-      <button type="button" class="vf-pill sf-pending" data-sf="pending"><span>⏳ Pending</span><span class="vf-count" id="sfPendingCount">0</span></button>
-      <button type="button" class="vf-pill sf-rejected" data-sf="rejected"><span>✕ Rejected</span><span class="vf-count" id="sfRejectedCount">0</span></button>
-      <button type="button" class="vf-pill sf-accepted" data-sf="accepted"><span>✓ Accepted</span><span class="vf-count" id="sfAcceptedCount">0</span></button>
+      <button type="button" class="vf-pill sf-pending" data-sf="pending"><span>⏳ Pend</span><span class="vf-count" id="sfPendingCount">0</span></button>
+      <button type="button" class="vf-pill sf-rejected" data-sf="rejected"><span>✕ Rej</span><span class="vf-count" id="sfRejectedCount">0</span></button>
+      <button type="button" class="vf-pill sf-accepted" data-sf="accepted"><span>✓ Acc</span><span class="vf-count" id="sfAcceptedCount">0</span></button>
     </div>
-    <span class="vf-hint" id="sfHintText">Tracks pending, accepted &amp; rejected private requests</span>
+    <span class="vf-hint" id="sfHintText">Auto-tracks requested profiles · or check/import below</span>
+  </div>
+
+  <div class="sent-tools-row" id="sentToolsRow">
+    <input id="sentCheckInput" class="sent-check-input" placeholder="Check @username status (Pending / Rejected)..." />
+    <button type="button" id="sentCheckBtn" class="btn-sent-check">Check</button>
+    <button type="button" id="sentImportBtn" class="btn-ghost" title="Import pending_follow_requests.json or .html from Instagram export" style="white-space:nowrap;">Import IG</button>
+    <input type="file" id="sentImportFile" accept=".json,.html,.htm" style="display:none;" />
   </div>
 
   <div id="userList" class="list-box"></div>

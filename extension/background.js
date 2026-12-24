@@ -1164,6 +1164,189 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
 
+  if (msg?.type === "CHECK_SENT_USERNAME" && msg?.username) {
+    const clean = String(msg.username).trim().replace(/^@/, "");
+    if (!clean || !/^[a-zA-Z0-9._]{1,64}$/.test(clean)) {
+      sendResponse({ ok: false, error: "Enter a valid Instagram username." });
+      return false;
+    }
+    loadState().then(async (state) => {
+      const csrfToken = await getIgCookie("csrftoken");
+      const cookieUid = await getIgCookie("ds_user_id");
+      const activeId =
+        (cookieUid && state.profiles?.[cookieUid] && cookieUid) ||
+        (state.activeProfileId && state.profiles?.[state.activeProfileId] && state.activeProfileId) ||
+        Object.keys(state.profiles || {})[0];
+      if (!activeId || !state.profiles?.[activeId]) {
+        sendResponse({ ok: false, error: "Run Sync Instagram once first." });
+        return;
+      }
+
+      const profile = state.profiles[activeId];
+      const latestSnap = profile.snapshots?.[0];
+      const following = [
+        ...(latestSnap?.mutuals || []),
+        ...(latestSnap?.notFollowingBack || []),
+      ];
+      const inFollowing = following.some(
+        (u) => u?.username && u.username.toLowerCase() === clean.toLowerCase()
+      );
+
+      let liveInfo = null;
+      if (csrfToken) {
+        liveInfo = await checkSingleOutgoingStatus({ username: clean }, csrfToken);
+      }
+
+      const nowIso = new Date().toISOString();
+      let status = "pending";
+      if (liveInfo) {
+        status = liveInfo.following ? "accepted" : liveInfo.pending ? "pending" : "rejected";
+      } else if (inFollowing) {
+        status = "accepted";
+      } else {
+        // Check HTML profile page for "Requested" / "Following" if API didn't respond
+        try {
+          const r = await fetch(`https://www.instagram.com/${encodeURIComponent(clean)}/`, {
+            credentials: "include",
+          });
+          if (r.ok) {
+            const html = await r.text();
+            if (/"requested_by_viewer"\s*:\s*true/i.test(html)) status = "pending";
+            else if (/"followed_by_viewer"\s*:\s*true/i.test(html)) status = "accepted";
+            else if (/"requested_by_viewer"\s*:\s*false/i.test(html)) status = "rejected";
+          }
+        } catch {
+          // Keep default
+        }
+      }
+
+      const prev = profile.sentRequests || [];
+      const key = clean.toLowerCase();
+      const idx = prev.findIndex((r) => r.username.toLowerCase() === key);
+      const record = {
+        username: clean,
+        pk: liveInfo?.pk || prev[idx]?.pk || "",
+        full_name: liveInfo?.full_name || prev[idx]?.full_name || "",
+        is_verified: Boolean(liveInfo?.is_verified || prev[idx]?.is_verified),
+        status,
+        firstSeenAt: prev[idx]?.firstSeenAt || nowIso,
+        lastSeenPendingAt: status === "pending" ? nowIso : prev[idx]?.lastSeenPendingAt || nowIso,
+        statusChangedAt: idx >= 0 && prev[idx].status === status ? prev[idx].statusChangedAt : nowIso,
+        source: "checked",
+      };
+      if (idx >= 0) prev[idx] = record;
+      else prev.unshift(record);
+
+      const order = { pending: 0, rejected: 1, accepted: 2 };
+      prev.sort((a, b) => {
+        if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
+        return (b.statusChangedAt || "").localeCompare(a.statusChangedAt || "");
+      });
+
+      profile.sentRequests = prev;
+      await saveState(state);
+      sendResponse({ ok: true, record, state });
+    });
+    return true;
+  }
+
+  if (msg?.type === "IMPORT_SENT_REQUESTS" && Array.isArray(msg?.items)) {
+    loadState().then(async (state) => {
+      const csrfToken = await getIgCookie("csrftoken");
+      const cookieUid = await getIgCookie("ds_user_id");
+      const activeId =
+        (cookieUid && state.profiles?.[cookieUid] && cookieUid) ||
+        (state.activeProfileId && state.profiles?.[state.activeProfileId] && state.activeProfileId) ||
+        Object.keys(state.profiles || {})[0];
+      if (!activeId || !state.profiles?.[activeId]) {
+        sendResponse({ ok: false, error: "Run Sync Instagram once first." });
+        return;
+      }
+
+      const profile = state.profiles[activeId];
+      const latestSnap = profile.snapshots?.[0];
+      const following = [
+        ...(latestSnap?.mutuals || []),
+        ...(latestSnap?.notFollowingBack || []),
+      ];
+      const nowIso = new Date().toISOString();
+
+      const imported = [];
+      const seen = new Set();
+      for (const it of msg.items) {
+        const clean = String(it?.username || "").trim().replace(/^@/, "");
+        if (!clean || !/^[a-zA-Z0-9._]{1,64}$/.test(clean)) continue;
+        const k = clean.toLowerCase();
+        if (seen.has(k)) continue;
+        seen.add(k);
+        imported.push({
+          username: clean,
+          firstSeenAt: it?.sentAt || nowIso,
+        });
+      }
+
+      let merged = reconcileSentRequestsList(
+        profile.sentRequests || [],
+        imported,
+        following,
+        nowIso,
+        false
+      );
+
+      // Preserve original sent timestamps from Instagram export
+      const sentAtMap = new Map(imported.map((i) => [i.username.toLowerCase(), i.firstSeenAt]));
+      merged = merged.map((rec) => {
+        const orig = sentAtMap.get(rec.username.toLowerCase());
+        return orig ? { ...rec, firstSeenAt: orig } : rec;
+      });
+
+      // Live-verify up to 20 imported pending items right away
+      if (csrfToken) {
+        const toCheck = merged.filter((r) => r.status === "pending").slice(0, 20);
+        const BATCH = 5;
+        for (let i = 0; i < toCheck.length; i += BATCH) {
+          const slice = toCheck.slice(i, i + BATCH);
+          const checks = await Promise.all(
+            slice.map(async (r) => ({
+              key: r.username.toLowerCase(),
+              info: await checkSingleOutgoingStatus(r, csrfToken),
+            }))
+          );
+          for (const c of checks) {
+            if (!c.info) continue;
+            const target = merged.find((m) => m.username.toLowerCase() === c.key);
+            if (!target) continue;
+            const nextStatus = c.info.following
+              ? "accepted"
+              : c.info.pending
+                ? "pending"
+                : "rejected";
+            target.pk = c.info.pk || target.pk || "";
+            target.full_name = c.info.full_name || target.full_name || "";
+            target.is_verified = Boolean(c.info.is_verified || target.is_verified);
+            if (target.status !== nextStatus) {
+              target.status = nextStatus;
+              target.statusChangedAt = nowIso;
+            }
+          }
+          if (i + BATCH < toCheck.length) await sleep(150);
+        }
+      }
+
+      const order = { pending: 0, rejected: 1, accepted: 2 };
+      merged.sort((a, b) => {
+        if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
+        return (b.statusChangedAt || "").localeCompare(a.statusChangedAt || "");
+      });
+
+      profile.sentRequests = merged;
+      profile.sentRequestsSource = "imported";
+      await saveState(state);
+      sendResponse({ ok: true, count: imported.length, state });
+    });
+    return true;
+  }
+
   if (msg?.type === "DISMISS_SENT_REQUEST" && msg?.username) {
     const key = String(msg.username).trim().toLowerCase();
     loadState().then(async (state) => {

@@ -140,7 +140,7 @@ new MutationObserver(injectButton).observe(document.body, { childList: true, sub
     const header = document.querySelector("header") || document.querySelector("main");
     if (!header) return;
 
-    const buttons = Array.from(header.querySelectorAll("button"));
+    const buttons = Array.from(header.querySelectorAll('button, [role="button"]'));
     const hasRequested = buttons.some(
       (b) => (b.textContent || "").trim().toLowerCase() === "requested"
     );
