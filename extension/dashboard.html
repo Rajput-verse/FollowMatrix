@@ -82,60 +82,107 @@
     .header {
       position: relative;
       display: flex;
+      flex-direction: column;
       align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      flex-wrap: wrap;
-      margin-bottom: 11px;
-      padding: 4px 0 2px;
+      text-align: center;
+      gap: 7px;
+      margin-bottom: 12px;
+      padding: 8px 6px 4px;
       isolation: isolate;
     }
     .header::before {
       content: "";
       position: absolute;
-      inset: -14px -14px -8px -14px;
+      inset: -16px -16px -10px -16px;
       z-index: -1;
       pointer-events: none;
       background: radial-gradient(
-        ellipse 62% 95% at 18% 35%,
-        rgba(168, 85, 247, 0.22),
-        rgba(236, 72, 153, 0.1) 42%,
+        ellipse 68% 85% at var(--hx, 50%) var(--hy, 32%),
+        rgba(168, 85, 247, 0.28),
+        rgba(236, 72, 153, 0.12) 40%,
         transparent 74%
       );
+      transition: background 0.15s ease-out;
     }
     body[data-theme="cyber"] .header::before {
-      background: radial-gradient(ellipse 62% 95% at 18% 35%, rgba(6, 182, 212, 0.24), rgba(59, 130, 246, 0.1) 42%, transparent 74%);
+      background: radial-gradient(ellipse 68% 85% at var(--hx, 50%) var(--hy, 32%), rgba(6, 182, 212, 0.3), rgba(59, 130, 246, 0.12) 40%, transparent 74%);
     }
     body[data-theme="emerald"] .header::before {
-      background: radial-gradient(ellipse 62% 95% at 18% 35%, rgba(16, 185, 129, 0.24), rgba(132, 204, 22, 0.08) 42%, transparent 74%);
+      background: radial-gradient(ellipse 68% 85% at var(--hx, 50%) var(--hy, 32%), rgba(16, 185, 129, 0.28), rgba(132, 204, 22, 0.1) 40%, transparent 74%);
     }
     body[data-theme="royal"] .header::before {
-      background: radial-gradient(ellipse 62% 95% at 18% 35%, rgba(245, 158, 11, 0.24), rgba(253, 224, 71, 0.09) 42%, transparent 74%);
+      background: radial-gradient(ellipse 68% 85% at var(--hx, 50%) var(--hy, 32%), rgba(245, 158, 11, 0.28), rgba(253, 224, 71, 0.1) 40%, transparent 74%);
     }
     body[data-theme="frost"] .header::before {
-      background: radial-gradient(ellipse 62% 95% at 18% 35%, rgba(99, 102, 241, 0.14), rgba(236, 72, 153, 0.07) 42%, transparent 74%);
+      background: radial-gradient(ellipse 68% 85% at var(--hx, 50%) var(--hy, 32%), rgba(99, 102, 241, 0.16), rgba(236, 72, 153, 0.08) 40%, transparent 74%);
     }
-    .brand-row { display: flex; align-items: center; gap: 9px; flex-wrap: wrap; }
-    .brand-stage {
+
+    .brand-hero {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      perspective: 560px;
+      padding: 4px 0 2px;
+      cursor: pointer;
+    }
+    .brand-wing {
+      flex: 1;
+      max-width: 72px;
+      height: 1.5px;
+      border-radius: 999px;
+      pointer-events: none;
+      opacity: 0.7;
+    }
+    .brand-wing.left {
+      background: linear-gradient(90deg, transparent, rgba(192, 132, 252, 0.75));
+    }
+    .brand-wing.right {
+      background: linear-gradient(270deg, transparent, rgba(251, 146, 60, 0.75));
+    }
+    .brand-tilt-rig {
+      position: relative;
       display: inline-flex;
       align-items: center;
-      gap: 8px;
-      perspective: 460px;
-      cursor: default;
+      justify-content: center;
+      gap: 9px;
+      transform-style: preserve-3d;
+      transform: rotateX(var(--rx, 8deg)) rotateY(var(--ry, 0deg)) translate3d(var(--tx, 0px), var(--ty, 0px), 0);
+      transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      will-change: transform;
+      padding: 4px 10px;
+    }
+    .brand-tilt-rig.is-tracking {
+      transition: transform 0.06s linear;
+    }
+    .brand-orbit-ring {
+      position: absolute;
+      width: 118%;
+      height: 145%;
+      border-radius: 999px;
+      border: 1px solid rgba(192, 132, 252, 0.22);
+      box-shadow: inset 0 0 18px rgba(168, 85, 247, 0.12);
+      transform: translateZ(-18px) rotateX(68deg);
+      pointer-events: none;
     }
     .brand-prism {
-      width: 28px;
-      height: 28px;
+      width: 30px;
+      height: 30px;
       border-radius: 9px;
       padding: 1.5px;
       background: var(--accent-grad);
       box-shadow:
-        0 4px 14px rgba(168, 85, 247, 0.42),
-        inset 0 1px 1px rgba(255, 255, 255, 0.45);
-      transform: rotateY(-14deg) rotateX(10deg);
-      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
+        0 6px 18px rgba(168, 85, 247, 0.55),
+        0 0 22px rgba(236, 72, 153, 0.35),
+        inset 0 1px 1.5px rgba(255, 255, 255, 0.55);
+      transform: translateZ(34px) rotateY(-12deg) rotateX(8deg);
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
       will-change: transform;
       flex-shrink: 0;
+    }
+    .brand-hero:hover .brand-prism {
+      transform: translateZ(44px) rotateY(14deg) rotateX(-8deg) scale(1.1);
     }
     .brand-prism img {
       width: 100%;
@@ -145,23 +192,15 @@
       object-fit: cover;
       background: #080914;
     }
-    .brand-stage:hover .brand-prism {
-      transform: rotateY(10deg) rotateX(-6deg) scale(1.06);
-    }
     .brand-3d {
       position: relative;
       display: inline-block;
-      font-size: 21px;
+      font-size: 24px;
       font-weight: 900;
-      letter-spacing: 0.09em;
-      line-height: 1.05;
-      transform: rotateX(14deg) rotateY(-5deg);
+      letter-spacing: 0.11em;
+      line-height: 1;
       transform-style: preserve-3d;
-      transition: transform 0.35s cubic-bezier(0.22, 1, 0.36, 1);
-      will-change: transform;
-    }
-    .brand-stage:hover .brand-3d {
-      transform: rotateX(2deg) rotateY(0deg) translateY(-1px);
+      transform: translateZ(20px);
     }
     .brand-3d::before {
       content: attr(data-text);
@@ -169,58 +208,92 @@
       inset: 0;
       z-index: 0;
       color: transparent;
+      transform: translateZ(-14px);
       text-shadow:
-        0 1px 0 rgba(76, 29, 149, 0.95),
-        0 2px 0 rgba(59, 18, 120, 0.92),
-        0 3px 0 rgba(42, 12, 88, 0.88),
-        0 4px 0 rgba(24, 8, 56, 0.82),
-        0 8px 16px rgba(168, 85, 247, 0.42),
-        0 0 22px rgba(236, 72, 153, 0.24);
+        0 1px 0 rgba(109, 40, 217, 0.98),
+        0 2px 0 rgba(91, 33, 182, 0.96),
+        0 3px 0 rgba(76, 29, 149, 0.94),
+        0 4px 0 rgba(59, 18, 120, 0.9),
+        0 5px 0 rgba(42, 12, 88, 0.85),
+        0 6px 0 rgba(28, 8, 60, 0.78),
+        0 7px 0 rgba(18, 5, 40, 0.7),
+        0 12px 24px rgba(168, 85, 247, 0.55),
+        0 0 28px rgba(236, 72, 153, 0.32);
+      pointer-events: none;
+    }
+    .brand-3d::after {
+      content: attr(data-text);
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 96%;
+      z-index: 0;
+      font-size: inherit;
+      font-weight: inherit;
+      letter-spacing: inherit;
+      background: linear-gradient(180deg, rgba(232, 121, 249, 0.35), transparent 72%);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+      transform: scaleY(-0.5) translateZ(-18px);
+      filter: blur(2.2px);
+      opacity: 0.55;
       pointer-events: none;
     }
     body[data-theme="frost"] .brand-3d::before {
       text-shadow:
-        0 1px 0 rgba(99, 102, 241, 0.55),
-        0 2px 0 rgba(79, 70, 229, 0.45),
-        0 3px 0 rgba(67, 56, 202, 0.32),
-        0 6px 14px rgba(99, 102, 241, 0.25);
+        0 1px 0 rgba(99, 102, 241, 0.65),
+        0 2px 0 rgba(79, 70, 229, 0.55),
+        0 3px 0 rgba(67, 56, 202, 0.45),
+        0 4px 0 rgba(55, 48, 163, 0.32),
+        0 8px 18px rgba(99, 102, 241, 0.3);
     }
     .brand-3d-face {
       position: relative;
-      z-index: 1;
+      z-index: 2;
       display: inline-block;
+      transform: translateZ(10px);
       background: linear-gradient(
-        110deg,
-        #e879f9 0%,
-        #fb7185 26%,
-        #fde047 50%,
-        #c084fc 74%,
-        #e879f9 100%
+        108deg,
+        #f5d0fe 0%,
+        #e879f9 18%,
+        #fb7185 40%,
+        #fde047 60%,
+        #c084fc 82%,
+        #f5d0fe 100%
       );
-      background-size: 220% 100%;
+      background-size: 240% 100%;
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
-      animation: brandMetallicFlow 5.5s linear infinite;
+      animation: brandMetallicFlow 4.5s linear infinite;
+      filter: drop-shadow(0 0 10px rgba(236, 72, 153, 0.25));
     }
     body[data-theme="cyber"] .brand-3d-face {
-      background: linear-gradient(110deg, #67e8f9 0%, #38bdf8 30%, #f472b6 55%, #818cf8 80%, #67e8f9 100%);
-      background-size: 220% 100%;
+      background: linear-gradient(108deg, #cffafe 0%, #67e8f9 22%, #38bdf8 44%, #f472b6 68%, #818cf8 88%, #cffafe 100%);
+      background-size: 240% 100%;
     }
     body[data-theme="emerald"] .brand-3d-face {
-      background: linear-gradient(110deg, #6ee7b7 0%, #34d399 30%, #bef264 55%, #2dd4bf 80%, #6ee7b7 100%);
-      background-size: 220% 100%;
+      background: linear-gradient(108deg, #d1fae5 0%, #6ee7b7 22%, #34d399 44%, #bef264 68%, #2dd4bf 88%, #d1fae5 100%);
+      background-size: 240% 100%;
     }
     body[data-theme="royal"] .brand-3d-face {
-      background: linear-gradient(110deg, #fde68a 0%, #fbbf24 30%, #fb923c 55%, #fef08a 80%, #fde68a 100%);
-      background-size: 220% 100%;
+      background: linear-gradient(108deg, #fef3c7 0%, #fde68a 22%, #fbbf24 44%, #fb923c 68%, #fef08a 88%, #fef3c7 100%);
+      background-size: 240% 100%;
     }
     body[data-theme="frost"] .brand-3d-face {
-      background: linear-gradient(110deg, #4f46e5 0%, #db2777 35%, #d97706 65%, #4f46e5 100%);
-      background-size: 220% 100%;
+      background: linear-gradient(108deg, #4338ca 0%, #6366f1 25%, #db2777 55%, #d97706 80%, #4338ca 100%);
+      background-size: 240% 100%;
     }
     @keyframes brandMetallicFlow {
       0% { background-position: 0% 50%; }
-      100% { background-position: 220% 50%; }
+      100% { background-position: 240% 50%; }
+    }
+    .brand-meta-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-top: 2px;
     }
     .plan-badge {
       font-size: 10px;
@@ -235,11 +308,18 @@
       background: var(--accent-grad);
       color: #fff;
       border-color: transparent;
-      box-shadow: 0 3px 12px rgba(236, 72, 153, 0.35);
+      box-shadow: 0 3px 14px rgba(236, 72, 153, 0.38);
     }
-    .sub { font-size: 11px; color: var(--muted); margin-top: 2px; }
+    .sub { font-size: 11px; color: var(--muted); margin: 0; }
 
-    .actions { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+    .actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      flex-wrap: wrap;
+      width: 100%;
+    }
     select.mini-select {
       background: var(--surface);
       color: var(--text);
@@ -707,19 +787,22 @@
   </style>
 </head>
 <body data-theme="nebula">
-  <div class="header">
-    <div>
-      <div class="brand-row">
-        <div class="brand-stage">
-          <span class="brand-prism">
-            <img src="icons/icon48.png" alt="" />
-          </span>
-          <span class="brand-3d" data-text="FOLLOWMATRIX">
-            <span class="brand-3d-face">FOLLOWMATRIX</span>
-          </span>
-        </div>
-        <span id="planBadge" class="plan-badge">FREE · 5/5 left</span>
+  <div class="header" id="headerZone">
+    <div class="brand-hero" id="brandHero">
+      <span class="brand-wing left"></span>
+      <div class="brand-tilt-rig" id="brandTiltRig">
+        <span class="brand-orbit-ring"></span>
+        <span class="brand-prism">
+          <img src="icons/icon48.png" alt="" />
+        </span>
+        <span class="brand-3d" data-text="FOLLOWMATRIX">
+          <span class="brand-3d-face">FOLLOWMATRIX</span>
+        </span>
       </div>
+      <span class="brand-wing right"></span>
+    </div>
+    <div class="brand-meta-row">
+      <span id="planBadge" class="plan-badge">FREE · 5/5 left</span>
       <div class="sub" id="syncedAtText">Local in-extension analytics</div>
     </div>
     <div class="actions">

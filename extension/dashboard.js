@@ -681,3 +681,55 @@ chrome.runtime.sendMessage({ type: "GET_SYNC_STATE" }, (res) => {
   }
   renderAll();
 });
+
+// Zero-lag 60fps interactive 3D cursor tilt for centered FOLLOWMATRIX title
+(function initBrand3DTilt() {
+  const headerZone = document.getElementById("headerZone");
+  const tiltRig = document.getElementById("brandTiltRig");
+  if (!headerZone || !tiltRig) return;
+
+  let rafId = 0;
+  let targetRx = 8;
+  let targetRy = 0;
+  let targetTx = 0;
+  let targetTy = 0;
+  let targetHx = 50;
+  let targetHy = 32;
+
+  function applyTransform() {
+    rafId = 0;
+    tiltRig.style.setProperty("--rx", `${targetRx.toFixed(2)}deg`);
+    tiltRig.style.setProperty("--ry", `${targetRy.toFixed(2)}deg`);
+    tiltRig.style.setProperty("--tx", `${targetTx.toFixed(2)}px`);
+    tiltRig.style.setProperty("--ty", `${targetTy.toFixed(2)}px`);
+    headerZone.style.setProperty("--hx", `${targetHx.toFixed(1)}%`);
+    headerZone.style.setProperty("--hy", `${targetHy.toFixed(1)}%`);
+  }
+
+  headerZone.addEventListener("pointermove", (e) => {
+    const rect = headerZone.getBoundingClientRect();
+    const nx = Math.max(-1, Math.min(1, ((e.clientX - rect.left) / rect.width) * 2 - 1));
+    const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
+
+    tiltRig.classList.add("is-tracking");
+    targetRx = -ny * 22;
+    targetRy = nx * 28;
+    targetTx = nx * 9;
+    targetTy = ny * 5;
+    targetHx = 50 + nx * 32;
+    targetHy = 35 + ny * 26;
+
+    if (!rafId) rafId = requestAnimationFrame(applyTransform);
+  });
+
+  headerZone.addEventListener("pointerleave", () => {
+    tiltRig.classList.remove("is-tracking");
+    targetRx = 8;
+    targetRy = 0;
+    targetTx = 0;
+    targetTy = 0;
+    targetHx = 50;
+    targetHy = 32;
+    if (!rafId) rafId = requestAnimationFrame(applyTransform);
+  });
+})();
