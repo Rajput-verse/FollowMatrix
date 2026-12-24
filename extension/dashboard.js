@@ -693,6 +693,8 @@ chrome.runtime.sendMessage({ type: "GET_SYNC_STATE" }, (res) => {
   let targetRy = 0;
   let targetTx = 0;
   let targetTy = 0;
+  let targetSx = 0;
+  let targetSy = 0.8;
   let targetHx = 50;
   let targetHy = 32;
 
@@ -702,6 +704,8 @@ chrome.runtime.sendMessage({ type: "GET_SYNC_STATE" }, (res) => {
     tiltRig.style.setProperty("--ry", `${targetRy.toFixed(2)}deg`);
     tiltRig.style.setProperty("--tx", `${targetTx.toFixed(2)}px`);
     tiltRig.style.setProperty("--ty", `${targetTy.toFixed(2)}px`);
+    tiltRig.style.setProperty("--sx", `${targetSx.toFixed(2)}px`);
+    tiltRig.style.setProperty("--sy", `${targetSy.toFixed(2)}px`);
     headerZone.style.setProperty("--hx", `${targetHx.toFixed(1)}%`);
     headerZone.style.setProperty("--hy", `${targetHy.toFixed(1)}%`);
   }
@@ -712,10 +716,13 @@ chrome.runtime.sendMessage({ type: "GET_SYNC_STATE" }, (res) => {
     const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
 
     tiltRig.classList.add("is-tracking");
-    targetRx = -ny * 22;
-    targetRy = nx * 28;
-    targetTx = nx * 9;
-    targetTy = ny * 5;
+    targetRx = -ny * 20;
+    targetRy = nx * 24;
+    targetTx = nx * 8;
+    targetTy = ny * 4;
+    // Solid attached 3D extrusion pivots cleanly opposite to tilt direction (zero gap)
+    targetSx = -nx * 0.75;
+    targetSy = 0.75 - ny * 0.45;
     targetHx = 50 + nx * 32;
     targetHy = 35 + ny * 26;
 
@@ -728,6 +735,8 @@ chrome.runtime.sendMessage({ type: "GET_SYNC_STATE" }, (res) => {
     targetRy = 0;
     targetTx = 0;
     targetTy = 0;
+    targetSx = 0;
+    targetSy = 0.8;
     targetHx = 50;
     targetHy = 32;
     if (!rafId) rafId = requestAnimationFrame(applyTransform);

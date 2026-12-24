@@ -176,13 +176,13 @@
         0 6px 18px rgba(168, 85, 247, 0.55),
         0 0 22px rgba(236, 72, 153, 0.35),
         inset 0 1px 1.5px rgba(255, 255, 255, 0.55);
-      transform: translateZ(34px) rotateY(-12deg) rotateX(8deg);
+      transform: translateZ(16px) rotateY(-8deg) rotateX(6deg);
       transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1);
       will-change: transform;
       flex-shrink: 0;
     }
     .brand-hero:hover .brand-prism {
-      transform: translateZ(44px) rotateY(14deg) rotateX(-8deg) scale(1.1);
+      transform: translateZ(22px) rotateY(10deg) rotateX(-6deg) scale(1.08);
     }
     .brand-prism img {
       width: 100%;
@@ -200,7 +200,7 @@
       letter-spacing: 0.11em;
       line-height: 1;
       transform-style: preserve-3d;
-      transform: translateZ(20px);
+      transform: translateZ(12px);
     }
     .brand-3d::before {
       content: attr(data-text);
@@ -208,50 +208,27 @@
       inset: 0;
       z-index: 0;
       color: transparent;
-      transform: translateZ(-14px);
       text-shadow:
-        0 1px 0 rgba(109, 40, 217, 0.98),
-        0 2px 0 rgba(91, 33, 182, 0.96),
-        0 3px 0 rgba(76, 29, 149, 0.94),
-        0 4px 0 rgba(59, 18, 120, 0.9),
-        0 5px 0 rgba(42, 12, 88, 0.85),
-        0 6px 0 rgba(28, 8, 60, 0.78),
-        0 7px 0 rgba(18, 5, 40, 0.7),
-        0 12px 24px rgba(168, 85, 247, 0.55),
-        0 0 28px rgba(236, 72, 153, 0.32);
-      pointer-events: none;
-    }
-    .brand-3d::after {
-      content: attr(data-text);
-      position: absolute;
-      left: 0;
-      right: 0;
-      top: 96%;
-      z-index: 0;
-      font-size: inherit;
-      font-weight: inherit;
-      letter-spacing: inherit;
-      background: linear-gradient(180deg, rgba(232, 121, 249, 0.35), transparent 72%);
-      -webkit-background-clip: text;
-      -webkit-text-fill-color: transparent;
-      transform: scaleY(-0.5) translateZ(-18px);
-      filter: blur(2.2px);
-      opacity: 0.55;
+        calc(var(--sx, 0px) * 1) calc(var(--sy, 0.8px) * 1) 0 rgba(126, 34, 206, 0.96),
+        calc(var(--sx, 0px) * 2) calc(var(--sy, 0.8px) * 2) 0 rgba(107, 33, 168, 0.94),
+        calc(var(--sx, 0px) * 3) calc(var(--sy, 0.8px) * 3) 0 rgba(88, 28, 135, 0.90),
+        calc(var(--sx, 0px) * 4) calc(var(--sy, 0.8px) * 4) 0 rgba(59, 7, 100, 0.86),
+        calc(var(--sx, 0px) * 5) calc(var(--sy, 0.8px) * 5) 0 rgba(36, 4, 68, 0.78),
+        calc(var(--sx, 0px) * 6) calc(var(--sy, 0.8px) * 6 + 4px) 16px rgba(168, 85, 247, 0.45),
+        0 0 24px rgba(236, 72, 153, 0.25);
       pointer-events: none;
     }
     body[data-theme="frost"] .brand-3d::before {
       text-shadow:
-        0 1px 0 rgba(99, 102, 241, 0.65),
-        0 2px 0 rgba(79, 70, 229, 0.55),
-        0 3px 0 rgba(67, 56, 202, 0.45),
-        0 4px 0 rgba(55, 48, 163, 0.32),
-        0 8px 18px rgba(99, 102, 241, 0.3);
+        calc(var(--sx, 0px) * 1) calc(var(--sy, 0.75px) * 1) 0 rgba(99, 102, 241, 0.58),
+        calc(var(--sx, 0px) * 2) calc(var(--sy, 0.75px) * 2) 0 rgba(79, 70, 229, 0.48),
+        calc(var(--sx, 0px) * 3) calc(var(--sy, 0.75px) * 3) 0 rgba(67, 56, 202, 0.36),
+        calc(var(--sx, 0px) * 4) calc(var(--sy, 0.75px) * 4 + 3px) 12px rgba(99, 102, 241, 0.24);
     }
     .brand-3d-face {
       position: relative;
       z-index: 2;
       display: inline-block;
-      transform: translateZ(10px);
       background: linear-gradient(
         108deg,
         #f5d0fe 0%,
@@ -265,7 +242,7 @@
       -webkit-background-clip: text;
       -webkit-text-fill-color: transparent;
       animation: brandMetallicFlow 4.5s linear infinite;
-      filter: drop-shadow(0 0 10px rgba(236, 72, 153, 0.25));
+      filter: drop-shadow(0 0 8px rgba(236, 72, 153, 0.22));
     }
     body[data-theme="cyber"] .brand-3d-face {
       background: linear-gradient(108deg, #cffafe 0%, #67e8f9 22%, #38bdf8 44%, #f472b6 68%, #818cf8 88%, #cffafe 100%);
