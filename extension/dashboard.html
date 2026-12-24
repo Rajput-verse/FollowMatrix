@@ -578,24 +578,24 @@
     }
     .toolbar-actions {
       display: grid;
-      grid-template-columns: 1fr auto;
-      gap: 7px;
+      grid-template-columns: 1fr 1fr auto;
+      gap: 6px;
       width: 100%;
       padding-top: 2px;
     }
     .btn-pdf-accent {
       border: 1px solid rgba(192, 132, 252, 0.45);
-      background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(236, 72, 153, 0.16));
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.24), rgba(236, 72, 153, 0.16));
       color: var(--text);
       border-radius: 9px;
-      padding: 7px 11px;
-      font-size: 11.5px;
+      padding: 7px 9px;
+      font-size: 11px;
       font-weight: 700;
       cursor: pointer;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      gap: 6px;
+      gap: 5px;
       box-shadow: 0 4px 16px rgba(139, 92, 246, 0.2);
       transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
     }
@@ -605,6 +605,29 @@
       box-shadow: 0 6px 20px rgba(168, 85, 247, 0.34);
     }
     .btn-pdf-accent:active { transform: scale(0.97); }
+    .btn-story-accent {
+      border: 1px solid rgba(251, 191, 36, 0.48);
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.22), rgba(236, 72, 153, 0.2), rgba(56, 189, 248, 0.16));
+      color: #fef3c7;
+      border-radius: 9px;
+      padding: 7px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 5px;
+      box-shadow: 0 4px 16px rgba(245, 158, 11, 0.2);
+      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+    }
+    body[data-theme="frost"] .btn-story-accent { color: #92400e; }
+    .btn-story-accent:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.35);
+    }
+    .btn-story-accent:active { transform: scale(0.97); }
 
     .stats {
       display: grid;
@@ -996,15 +1019,194 @@
       flex-wrap: wrap;
       gap: 6px;
     }
+    /* #3 Date-Wise Unfollower & Growth Timeline Panel */
+    .timeline-card {
+      display: none;
+      margin-bottom: 10px;
+      padding: 9px 11px;
+      border-radius: 13px;
+      background: linear-gradient(145deg, rgba(168, 85, 247, 0.07), rgba(255, 255, 255, 0.02));
+      border: 1px solid rgba(168, 85, 247, 0.24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.07);
+    }
+    .timeline-card.visible { display: block; }
+    .timeline-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 7px;
+    }
+    .timeline-title {
+      font-size: 11px;
+      font-weight: 800;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .timeline-toggle {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--muted);
+      font-size: 10px;
+      font-weight: 700;
+      padding: 2.5px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .timeline-toggle:hover { color: var(--text); border-color: var(--accent); }
+    .timeline-list {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      padding-left: 14px;
+      max-height: 118px;
+      overflow-y: auto;
+    }
+    .timeline-list.expanded { max-height: 210px; }
+    .timeline-list::before {
+      content: "";
+      position: absolute;
+      left: 4px;
+      top: 5px;
+      bottom: 5px;
+      width: 1.5px;
+      background: linear-gradient(180deg, rgba(168, 85, 247, 0.65), rgba(56, 189, 248, 0.25));
+    }
+    .tl-item {
+      position: relative;
+      font-size: 11px;
+      line-height: 1.45;
+      padding: 5px 8px;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    body[data-theme="frost"] .tl-item {
+      background: rgba(15, 23, 42, 0.03);
+      border-color: rgba(15, 23, 42, 0.08);
+    }
+    .tl-dot {
+      position: absolute;
+      left: -13.5px;
+      top: 9px;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: #a855f7;
+      box-shadow: 0 0 8px #a855f7;
+    }
+    .tl-dot.red { background: #f43f5e; box-shadow: 0 0 8px #f43f5e; }
+    .tl-dot.green { background: #34d399; box-shadow: 0 0 8px #34d399; }
+    .tl-date {
+      font-size: 9.5px;
+      font-weight: 700;
+      color: var(--muted);
+      margin-bottom: 2px;
+    }
+    .tl-users {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 4px;
+      margin-top: 3px;
+    }
+    .tl-chip {
+      text-decoration: none;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 1.5px 6px;
+      border-radius: 999px;
+    }
+    .tl-chip.unfollow { background: rgba(244, 63, 94, 0.16); color: #fda4af; border: 1px solid rgba(244, 63, 94, 0.35); }
+    .tl-chip.follow { background: rgba(16, 185, 129, 0.16); color: #6ee7b7; border: 1px solid rgba(16, 185, 129, 0.35); }
+    body[data-theme="frost"] .tl-chip.unfollow { color: #be123c; }
+    body[data-theme="frost"] .tl-chip.follow { color: #047857; }
+
+    /* #2 & #4 Interactive Pill Actions (Checkmark + Whitelist Star) */
     .pill {
       text-decoration: none;
-      padding: 4px 9px;
+      padding: 4px 8px;
       border-radius: 999px;
       font-size: 11.5px;
       border: 1px solid transparent;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
+      gap: 5px;
+      transition: opacity 0.2s ease, transform 0.15s ease, box-shadow 0.2s ease;
+    }
+    .pill:hover { transform: translateY(-1px); }
+    .pill-link {
+      text-decoration: none;
+      color: inherit;
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+    }
+    .pill.is-checked {
+      opacity: 0.48;
+      border-style: dashed;
+    }
+    .pill.is-checked .pill-handle {
+      text-decoration: line-through;
+    }
+    .pill.is-whitelisted {
+      box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.42);
+    }
+    .pill-act-btn {
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: inherit;
+      width: 17px;
+      height: 17px;
+      border-radius: 50%;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      line-height: 1;
+      cursor: pointer;
+      padding: 0;
+      opacity: 0.72;
+      transition: opacity 0.15s ease, transform 0.15s ease, background 0.15s ease;
+      flex-shrink: 0;
+    }
+    .pill-act-btn:hover { opacity: 1; transform: scale(1.12); background: rgba(255, 255, 255, 0.18); }
+    .pill-act-btn.check-active {
+      opacity: 1;
+      background: rgba(16, 185, 129, 0.35);
+      color: #6ee7b7;
+    }
+    .pill-act-btn.star-active {
+      opacity: 1;
+      background: rgba(250, 204, 21, 0.26);
+      color: #fde047;
+    }
+    .vf-pill.vf-safe.active {
+      background: rgba(250, 204, 21, 0.2);
+      color: #fde047;
+      box-shadow: inset 0 0 0 1px rgba(250, 204, 21, 0.6), 0 0 12px rgba(250, 204, 21, 0.18);
+    }
+    body[data-theme="frost"] .vf-pill.vf-safe.active { color: #b45309; }
+    .vf-clear-btn {
+      display: none;
+      border: 1px solid rgba(52, 211, 153, 0.4);
+      background: rgba(16, 185, 129, 0.14);
+      color: #6ee7b7;
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 999px;
+      cursor: pointer;
+    }
+    .vf-clear-btn.visible { display: inline-flex; align-items: center; gap: 3px; }
+    .btn-ghost.copied-ok {
+      border-color: rgba(52, 211, 153, 0.6);
+      background: rgba(16, 185, 129, 0.2);
+      color: #6ee7b7;
     }
     .pill.red { background: rgba(239,68,68,0.12); border-color: rgba(239,68,68,0.35); color: #f87171; }
     .pill.blue { background: rgba(56,189,248,0.12); border-color: rgba(56,189,248,0.35); color: #38bdf8; }
@@ -1277,7 +1479,8 @@
       <select id="historySelect" class="mini-select"></select>
     </div>
     <div class="toolbar-actions">
-      <button id="pdfBtn" class="btn-pdf-accent">✦ Download PDF Report</button>
+      <button id="pdfBtn" class="btn-pdf-accent">✦ Download PDF</button>
+      <button id="storyCardBtn" class="btn-story-accent">◈ Story Card</button>
       <button id="switchFreeBtn" class="btn-ghost" title="Preview Free view">Free View</button>
     </div>
   </div>
@@ -1332,7 +1535,14 @@
     </div>
   </div>
 
-  <div id="historyDiffBox" class="diff-box"></div>
+  <div id="timelineCard" class="timeline-card">
+    <div class="timeline-head">
+      <span class="timeline-title">⏱ Unfollower &amp; Growth Timeline</span>
+      <button type="button" id="timelineToggleBtn" class="timeline-toggle">Show All</button>
+    </div>
+    <div id="timelineList" class="timeline-list"></div>
+  </div>
+  <div id="historyDiffBox" class="diff-box" style="display:none !important;"></div>
 
   <!-- Free Comparison Bar Graph (always shown on Free; compact toggleable on Pro) -->
   <div id="barCard" class="bar-card">
@@ -1392,7 +1602,9 @@
     </div>
     <div class="right-tools">
       <input id="searchInput" placeholder="Search all lists (@username or name)..." />
-      <button id="downloadListBtn" class="btn-ghost">🔒 Download PDF</button>
+      <button id="copyListBtn" class="btn-ghost" title="Copy visible usernames">Copy</button>
+      <button id="exportCsvBtn" class="btn-ghost" title="Export visible list as CSV">CSV</button>
+      <button id="downloadListBtn" class="btn-ghost">🔒 PDF</button>
     </div>
   </div>
 
@@ -1401,8 +1613,12 @@
       <button type="button" class="vf-pill active" data-vf="all">All (<span id="vfAllCount">0</span>)</button>
       <button type="button" class="vf-pill vf-verified" data-vf="verified">✓ Verified (<span id="vfVerifiedCount">0</span>)</button>
       <button type="button" class="vf-pill" data-vf="normal">Normal (<span id="vfNormalCount">0</span>)</button>
+      <button type="button" class="vf-pill vf-safe" data-vf="safe">★ Safe (<span id="vfSafeCount">0</span>)</button>
     </div>
-    <span class="vf-hint" id="vfHintText">Filter verified celebrities vs normal accounts</span>
+    <div style="display:flex;align-items:center;gap:6px;">
+      <button type="button" id="clearCheckedBtn" class="vf-clear-btn">Clear ✓ (<span id="checkedCount">0</span>)</button>
+      <span class="vf-hint" id="vfHintText">✓ mark done · ☆ hide to safe list</span>
+    </div>
   </div>
 
   <div id="userList" class="list-box"></div>
@@ -1460,6 +1676,7 @@
 
   <script src="galaxy.bundle.js"></script>
   <script src="pdf.bundle.js"></script>
+  <script src="storyCard.js"></script>
   <script src="dashboard.js"></script>
 </body>
 </html>

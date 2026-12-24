@@ -19,6 +19,7 @@ const proToolbar = document.getElementById("proToolbar");
 const themeSelect = document.getElementById("themeSelect");
 const historySelect = document.getElementById("historySelect");
 const pdfBtn = document.getElementById("pdfBtn");
+const storyCardBtn = document.getElementById("storyCardBtn");
 const switchFreeBtn = document.getElementById("switchFreeBtn");
 
 const statFollowers = document.getElementById("statFollowers");
@@ -37,6 +38,9 @@ const gaugeFollowBack = document.getElementById("gaugeFollowBack");
 const gaugeReciprocity = document.getElementById("gaugeReciprocity");
 const gaugeFanRatio = document.getElementById("gaugeFanRatio");
 const historyDiffBox = document.getElementById("historyDiffBox");
+const timelineCard = document.getElementById("timelineCard");
+const timelineList = document.getElementById("timelineList");
+const timelineToggleBtn = document.getElementById("timelineToggleBtn");
 
 const barCard = document.getElementById("barCard");
 const barSubtitle = document.getElementById("barSubtitle");
@@ -50,6 +54,8 @@ const tabNfbCount = document.getElementById("tabNfbCount");
 const tabYdfbCount = document.getElementById("tabYdfbCount");
 const tabMutCount = document.getElementById("tabMutCount");
 const searchInput = document.getElementById("searchInput");
+const copyListBtn = document.getElementById("copyListBtn");
+const exportCsvBtn = document.getElementById("exportCsvBtn");
 const downloadListBtn = document.getElementById("downloadListBtn");
 const userList = document.getElementById("userList");
 const tabButtons = Array.from(document.querySelectorAll(".tab"));
@@ -57,6 +63,9 @@ const vfButtons = Array.from(document.querySelectorAll(".vf-pill"));
 const vfAllCount = document.getElementById("vfAllCount");
 const vfVerifiedCount = document.getElementById("vfVerifiedCount");
 const vfNormalCount = document.getElementById("vfNormalCount");
+const vfSafeCount = document.getElementById("vfSafeCount");
+const clearCheckedBtn = document.getElementById("clearCheckedBtn");
+const checkedCountEl = document.getElementById("checkedCount");
 const vfHintText = document.getElementById("vfHintText");
 const modePills = Array.from(document.querySelectorAll(".mode-pill"));
 
@@ -77,12 +86,45 @@ planOptButtons.forEach((btn) => {
   });
 });
 
+const USER_META_KEY = "followmatrix_user_meta";
+
 let appState = null;
 let selectedSnapshotIndex = 0;
 let activeTab = "notFollowingBack";
 let activeVerifiedFilter = "all";
 let latestNewUnfollowers = new Set();
 let dismissedAlertKey = "";
+let timelineExpanded = false;
+let userMeta = { whitelist: {}, checked: {} };
+let lastRenderedEntries = [];
+
+function loadUserMeta() {
+  try {
+    chrome.storage.local.get([USER_META_KEY], (res) => {
+      if (chrome.runtime.lastError) return;
+      const raw = res?.[USER_META_KEY];
+      if (raw && typeof raw === "object") {
+        userMeta = {
+          whitelist: raw.whitelist && typeof raw.whitelist === "object" ? raw.whitelist : {},
+          checked: raw.checked && typeof raw.checked === "object" ? raw.checked : {},
+        };
+        renderList();
+      }
+    });
+  } catch {
+    // Ignore storage errors outside extension context
+  }
+}
+
+function saveUserMeta() {
+  try {
+    chrome.storage.local.set({ [USER_META_KEY]: userMeta });
+  } catch {
+    // Ignore
+  }
+}
+
+loadUserMeta();
 
 // #3 Smooth 60fps rolling number counter (tracks last value per element)
 const counterState = new WeakMap();
@@ -361,31 +403,156 @@ function createVerifiedBadgeElement() {
   return wrap;
 }
 
+function renderTimeline(snaps) {
+  if (!timelineCard || !timelineList) return;
+  if (!Array.isArray(snaps) || snaps.length < 2) {
+    timelineCard.classList.remove("visible");
+    timelineList.innerHTML = "";
+    return;
+  }
+
+  const events = [];
+  for (let i = 0; i < snaps.length - 1; i++) {
+    const curr = snaps[i];
+    const prev = snaps[i + 1];
+    const d = computeHistoryDiff(curr, prev);
+    if (!d) continue;
+    events.push({
+      syncedAt: curr.syncedAt,
+      newUnfollowers: d.newUnfollowers,
+      newFollowers: d.newFollowers,
+    });
+  }
+
+  if (events.length === 0) {
+    timelineCard.classList.remove("visible");
+    return;
+  }
+
+  timelineCard.classList.add("visible");
+  const visibleEvents = timelineExpanded ? events : events.slice(0, 2);
+  timelineList.classList.toggle("expanded", timelineExpanded);
+  if (timelineToggleBtn) {
+    if (events.length <= 2) {
+      timelineToggleBtn.style.display = "none";
+    } else {
+      timelineToggleBtn.style.display = "inline-block";
+      timelineToggleBtn.textContent = timelineExpanded
+        ? "Show Less"
+        : `Show All (${events.length})`;
+    }
+  }
+
+  const frag = document.createDocumentFragment();
+  for (const ev of visibleEvents) {
+    const item = document.createElement("div");
+    item.className = "tl-item";
+
+    const dot = document.createElement("span");
+    dot.className =
+      ev.newUnfollowers.length > 0
+        ? "tl-dot red"
+        : ev.newFollowers.length > 0
+          ? "tl-dot green"
+          : "tl-dot";
+    item.appendChild(dot);
+
+    const dt = document.createElement("div");
+    dt.className = "tl-date";
+    dt.textContent = new Date(ev.syncedAt).toLocaleString();
+    item.appendChild(dt);
+
+    const summary = document.createElement("div");
+    if (ev.newUnfollowers.length === 0 && ev.newFollowers.length === 0) {
+      summary.innerHTML = '<span style="color:var(--muted);">No follower changes in this scan</span>';
+    } else {
+      summary.innerHTML = `<span class="red">-${ev.newUnfollowers.length} unfollowed</span> · <span class="green">+${ev.newFollowers.length} new followers</span>`;
+    }
+    item.appendChild(summary);
+
+    if (ev.newUnfollowers.length > 0 || ev.newFollowers.length > 0) {
+      const chips = document.createElement("div");
+      chips.className = "tl-users";
+      ev.newUnfollowers.slice(0, 5).forEach((uname) => {
+        const a = document.createElement("a");
+        a.className = "tl-chip unfollow";
+        a.href = `https://www.instagram.com/${encodeURIComponent(uname)}/`;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = `-@${uname}`;
+        chips.appendChild(a);
+      });
+      ev.newFollowers.slice(0, 4).forEach((uname) => {
+        const a = document.createElement("a");
+        a.className = "tl-chip follow";
+        a.href = `https://www.instagram.com/${encodeURIComponent(uname)}/`;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.textContent = `+@${uname}`;
+        chips.appendChild(a);
+      });
+      item.appendChild(chips);
+    }
+
+    frag.appendChild(item);
+  }
+
+  timelineList.innerHTML = "";
+  timelineList.appendChild(frag);
+}
+
 function renderList() {
   const snap = getCurrentSnapshot();
   const rawEntries = getFilteredUsers();
   const q = searchInput.value.trim();
 
-  // #2 Update Verified / Normal filter counts
-  const verifiedTotal = rawEntries.filter((e) => Boolean(e.user?.is_verified)).length;
-  const normalTotal = rawEntries.length - verifiedTotal;
-  if (vfAllCount) vfAllCount.textContent = String(rawEntries.length);
+  const isSafe = (u) => Boolean(userMeta.whitelist[u.username.toLowerCase()]);
+  const isChecked = (u) => Boolean(userMeta.checked[u.username.toLowerCase()]);
+
+  // Separate whitelisted ("Safe") accounts from active non-follower clutter when not explicitly searching
+  const safeEntries = rawEntries.filter((e) => isSafe(e.user));
+  const activePool =
+    q || activeTab !== "notFollowingBack"
+      ? rawEntries
+      : rawEntries.filter((e) => !isSafe(e.user));
+
+  const verifiedTotal = activePool.filter((e) => Boolean(e.user?.is_verified)).length;
+  const normalTotal = activePool.length - verifiedTotal;
+  const checkedTotal = Object.keys(userMeta.checked).length;
+
+  if (vfAllCount) vfAllCount.textContent = String(activePool.length);
   if (vfVerifiedCount) vfVerifiedCount.textContent = String(verifiedTotal);
   if (vfNormalCount) vfNormalCount.textContent = String(normalTotal);
+  if (vfSafeCount) vfSafeCount.textContent = String(safeEntries.length);
+
+  if (clearCheckedBtn && checkedCountEl) {
+    checkedCountEl.textContent = String(checkedTotal);
+    clearCheckedBtn.classList.toggle("visible", checkedTotal > 0);
+  }
+
   if (vfHintText) {
-    vfHintText.textContent =
-      verifiedTotal > 0
-        ? `${verifiedTotal} verified account${verifiedTotal === 1 ? "" : "s"} in view`
-        : "No verified accounts in this view";
+    if (activeVerifiedFilter === "safe") {
+      vfHintText.textContent = `${safeEntries.length} safe-listed account${safeEntries.length === 1 ? "" : "s"}`;
+    } else if (safeEntries.length > 0 && activeTab === "notFollowingBack" && !q) {
+      vfHintText.textContent = `${safeEntries.length} hidden in ★ Safe`;
+    } else {
+      vfHintText.textContent = "✓ done · ☆ safe-list";
+    }
   }
   vfButtons.forEach((b) => b.classList.toggle("active", b.dataset.vf === activeVerifiedFilter));
 
-  const entries = rawEntries.filter((e) => {
-    if (activeVerifiedFilter === "verified") return Boolean(e.user?.is_verified);
-    if (activeVerifiedFilter === "normal") return !e.user?.is_verified;
-    return true;
-  });
+  let entries;
+  if (activeVerifiedFilter === "safe") {
+    entries = safeEntries;
+  } else if (activeVerifiedFilter === "verified") {
+    entries = activePool.filter((e) => Boolean(e.user?.is_verified));
+  } else if (activeVerifiedFilter === "normal") {
+    entries = activePool.filter((e) => !e.user?.is_verified);
+  } else {
+    entries = activePool;
+  }
 
+  lastRenderedEntries = entries;
   userList.innerHTML = "";
 
   if (!snap) {
@@ -395,7 +562,10 @@ function renderList() {
   }
 
   if (entries.length === 0) {
-    if (activeVerifiedFilter === "verified") {
+    if (activeVerifiedFilter === "safe") {
+      userList.innerHTML =
+        '<span style="font-size:12px;color:var(--muted);">No safe-listed accounts yet. Click ☆ on any account (like celebrities) to hide them from non-followers!</span>';
+    } else if (activeVerifiedFilter === "verified") {
       userList.innerHTML =
         '<span style="font-size:12px;color:var(--muted);">No verified accounts found in this list.</span>';
     } else if (activeVerifiedFilter === "normal") {
@@ -418,9 +588,35 @@ function renderList() {
   }
 
   for (const { user: u, section, tone } of entries) {
+    const lower = u.username.toLowerCase();
+    const checked = isChecked(u);
+    const whitelisted = isSafe(u);
+    const isFreshUnfollower = latestNewUnfollowers.has(lower);
+
+    const pill = document.createElement("div");
+    pill.className = `pill ${tone}${isFreshUnfollower ? " unfollow-flash" : ""}${
+      checked ? " is-checked" : ""
+    }${whitelisted ? " is-whitelisted" : ""}`;
+
+    // #4 Track-As-You-Go Checkmark button
+    const chkBtn = document.createElement("button");
+    chkBtn.type = "button";
+    chkBtn.className = `pill-act-btn${checked ? " check-active" : ""}`;
+    chkBtn.title = checked ? "Mark as unchecked" : "Mark as checked / handled";
+    chkBtn.textContent = "✓";
+    chkBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (userMeta.checked[lower]) delete userMeta.checked[lower];
+      else userMeta.checked[lower] = true;
+      saveUserMeta();
+      renderList();
+    });
+    pill.appendChild(chkBtn);
+
+    // Clickable Instagram profile link
     const a = document.createElement("a");
-    const isFreshUnfollower = latestNewUnfollowers.has(u.username.toLowerCase());
-    a.className = `pill ${tone}${isFreshUnfollower ? " unfollow-flash" : ""}`;
+    a.className = "pill-link";
     a.href = `https://www.instagram.com/${encodeURIComponent(u.username)}/`;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
@@ -428,6 +624,7 @@ function renderList() {
     a.title = u.is_verified ? `${baseTitle} · Verified Account` : baseTitle;
 
     const nameSpan = document.createElement("span");
+    nameSpan.className = "pill-handle";
     nameSpan.textContent = u.full_name && q ? `@${u.username} (${u.full_name})` : `@${u.username}`;
     a.appendChild(nameSpan);
 
@@ -441,8 +638,27 @@ function renderList() {
       badge.textContent = section;
       a.appendChild(badge);
     }
+    pill.appendChild(a);
 
-    frag.appendChild(a);
+    // #2 Whitelist / Safe-List Star button
+    const starBtn = document.createElement("button");
+    starBtn.type = "button";
+    starBtn.className = `pill-act-btn${whitelisted ? " star-active" : ""}`;
+    starBtn.title = whitelisted
+      ? "Remove from Safe List"
+      : "Add to Safe List (hide celebrity/friend from Don't follow back)";
+    starBtn.textContent = whitelisted ? "★" : "☆";
+    starBtn.addEventListener("click", (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      if (userMeta.whitelist[lower]) delete userMeta.whitelist[lower];
+      else userMeta.whitelist[lower] = true;
+      saveUserMeta();
+      renderList();
+    });
+    pill.appendChild(starBtn);
+
+    frag.appendChild(pill);
   }
   userList.appendChild(frag);
 }
@@ -480,7 +696,7 @@ function renderAll() {
   galaxySection.classList.toggle("visible", isPro);
   proTeaser.style.display = isPro ? "none" : "flex";
   barCard.style.display = isPro ? "none" : "block";
-  downloadListBtn.textContent = isPro ? "Download PDF" : "🔒 Download PDF";
+  downloadListBtn.textContent = isPro ? "PDF" : "🔒 PDF";
 
   // Multi-profile switcher
   const profiles = Object.values(appState.profiles || {});
@@ -536,6 +752,7 @@ function renderAll() {
     tabMutCount.textContent = "0";
     updateHealthGrade(null);
     updateUnfollowerAlert(null, null);
+    renderTimeline([]);
     emptyState.style.display = "flex";
     historyDiffBox.classList.remove("visible");
     renderBarGraph(null);
@@ -604,6 +821,7 @@ function renderAll() {
       gaugeFanRatio.style.width = `${ratioPct}%`;
     }
 
+    renderTimeline(snaps);
     if (diff) {
       historyDiffBox.classList.add("visible");
       historyDiffBox.innerHTML = `<b>Since previous scan:</b> <span class="red">-${diff.newUnfollowers.length} unfollowed</span> (${
@@ -662,6 +880,7 @@ function renderAll() {
     }
   } else {
     historyDiffBox.classList.remove("visible");
+    renderTimeline([]);
   }
 
   renderList();
@@ -766,6 +985,126 @@ function triggerPdfDownload() {
 
 downloadListBtn.addEventListener("click", triggerPdfDownload);
 pdfBtn.addEventListener("click", triggerPdfDownload);
+
+// #1 1-Click 9:16 Neon Instagram Story Card Download
+if (storyCardBtn) {
+  storyCardBtn.addEventListener("click", () => {
+    const snap = getCurrentSnapshot();
+    const profile = getActiveProfile();
+    if (!snap || !window.FollowMatrixStoryCard) {
+      showStatus("Sync your Instagram account first to generate a Story Card.", true);
+      return;
+    }
+    const allUsers = [
+      ...(snap.notFollowingBack || []),
+      ...(snap.youDontFollowBack || []),
+      ...(snap.mutuals || []),
+    ];
+    const verifiedCount = allUsers.filter((u) => Boolean(u?.is_verified)).length;
+    window.FollowMatrixStoryCard.downloadFollowMatrixStoryCard({
+      accountName: formatProfileHandle(profile?.username),
+      syncedAt: snap.syncedAt,
+      followersCount: snap.followersCount,
+      followingCount: snap.followingCount,
+      mutualsCount: (snap.mutuals || []).length,
+      notFollowingBackCount: (snap.notFollowingBack || []).length,
+      youDontFollowBackCount: (snap.youDontFollowBack || []).length,
+      verifiedCount,
+    });
+    const origText = storyCardBtn.textContent;
+    storyCardBtn.textContent = "✓ Saved PNG!";
+    setTimeout(() => {
+      storyCardBtn.textContent = origText;
+    }, 2000);
+  });
+}
+
+// #3 Timeline Expand / Collapse
+if (timelineToggleBtn) {
+  timelineToggleBtn.addEventListener("click", () => {
+    timelineExpanded = !timelineExpanded;
+    renderTimeline(getActiveSnapshots());
+  });
+}
+
+// #4 Clear Checked Marks
+if (clearCheckedBtn) {
+  clearCheckedBtn.addEventListener("click", () => {
+    userMeta.checked = {};
+    saveUserMeta();
+    renderList();
+  });
+}
+
+// #5 1-Click Copy Filtered Usernames
+if (copyListBtn) {
+  copyListBtn.addEventListener("click", async () => {
+    if (!lastRenderedEntries.length) {
+      showStatus("No accounts in the current view to copy.", true);
+      return;
+    }
+    const text = lastRenderedEntries.map((e) => `@${e.user.username}`).join("\n");
+    try {
+      await navigator.clipboard.writeText(text);
+    } catch {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.style.position = "fixed";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.select();
+      document.execCommand("copy");
+      ta.remove();
+    }
+    copyListBtn.classList.add("copied-ok");
+    copyListBtn.textContent = `✓ Copied (${lastRenderedEntries.length})`;
+    setTimeout(() => {
+      copyListBtn.classList.remove("copied-ok");
+      copyListBtn.textContent = "Copy";
+    }, 2000);
+  });
+}
+
+// #5 1-Click Export Filtered List as CSV
+if (exportCsvBtn) {
+  exportCsvBtn.addEventListener("click", () => {
+    if (!lastRenderedEntries.length) {
+      showStatus("No accounts in the current view to export.", true);
+      return;
+    }
+    const esc = (val) => `"${String(val ?? "").replace(/"/g, '""')}"`;
+    const tabLabel =
+      activeTab === "notFollowingBack"
+        ? "Does Not Follow Back"
+        : activeTab === "youDontFollowBack"
+          ? "You Do Not Follow Back"
+          : "Mutuals";
+
+    const rows = [["Username", "Full Name", "Verified", "Section", "Safe Listed", "Checked"]];
+    for (const e of lastRenderedEntries) {
+      const lower = e.user.username.toLowerCase();
+      rows.push([
+        `@${e.user.username}`,
+        e.user.full_name || "",
+        e.user.is_verified ? "Yes" : "No",
+        e.section || tabLabel,
+        userMeta.whitelist[lower] ? "Yes" : "No",
+        userMeta.checked[lower] ? "Done" : "Pending",
+      ]);
+    }
+    const csv = rows.map((r) => r.map(esc).join(",")).join("\r\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const datePart = new Date().toISOString().slice(0, 10);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `followmatrix-${activeTab}-${datePart}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1500);
+  });
+}
 
 syncBtn.addEventListener("click", () => {
   syncBtn.disabled = true;
