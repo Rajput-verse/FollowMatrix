@@ -231,11 +231,25 @@ function renderList() {
     a.href = `https://www.instagram.com/${encodeURIComponent(u.username)}/`;
     a.target = "_blank";
     a.rel = "noopener noreferrer";
-    a.title = u.full_name || `@${u.username}`;
+    const baseTitle = u.full_name || `@${u.username}`;
+    a.title = u.is_verified ? `${baseTitle} · Verified Account` : baseTitle;
 
     const nameSpan = document.createElement("span");
     nameSpan.textContent = u.full_name && q ? `@${u.username} (${u.full_name})` : `@${u.username}`;
     a.appendChild(nameSpan);
+
+    if (u.is_verified) {
+      const vBadge = document.createElement("span");
+      vBadge.className = "verified-badge";
+      vBadge.title = "Verified Account";
+      vBadge.setAttribute("aria-label", "Verified Account");
+      vBadge.innerHTML =
+        '<svg viewBox="0 0 24 24" width="14" height="14" fill="none" aria-hidden="true">' +
+        '<path d="M12 2l2.39 1.66 2.89-.15 1.18 2.64 2.55 1.37-.37 2.88 1.56 2.45-1.56 2.45.37 2.88-2.55 1.37-1.18 2.64-2.89-.15L12 22l-2.39-1.66-2.89.15-1.18-2.64-2.55-1.37.37-2.88L1.8 12.85l1.56-2.45-.37-2.88 2.55-1.37 1.18-2.64 2.89.15L12 2z" fill="#0095F6"/>' +
+        '<path d="M9.5 12.3l1.8 1.8 3.6-4.1" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>' +
+        "</svg>";
+      a.appendChild(vBadge);
+    }
 
     if (section) {
       const badge = document.createElement("span");

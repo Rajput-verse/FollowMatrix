@@ -51,6 +51,7 @@ const C = {
   roseAlert: [0.780, 0.180, 0.420] as RGB,
   emeraldNote: [0.086, 0.545, 0.345] as RGB,
   flame: [0.984, 0.573, 0.235] as RGB,
+  verifiedBlue: [0.0, 0.584, 0.965] as RGB,
 };
 
 function sanitizePdfText(input: string): string {
@@ -789,10 +790,26 @@ function drawFooter(p: PdfCanvas, pageIndex: number, totalPages: number) {
   p.restore();
 }
 
+function drawVerifiedBadge(p: PdfCanvas, cx: number, topCy: number) {
+  // Authentic Instagram-blue verified circle with crisp white checkmark
+  p.fill(C.verifiedBlue);
+  p.circle(cx, topCy, 4.4, "f");
+  p.save();
+  p.raw("1 J 1 j");
+  p.stroke(C.white, 1.25);
+  p.raw(
+    `${(cx - 2.0).toFixed(2)} ${py(topCy + 0.1).toFixed(2)} m ` +
+      `${(cx - 0.5).toFixed(2)} ${py(topCy + 1.6).toFixed(2)} l ` +
+      `${(cx + 2.2).toFixed(2)} ${py(topCy - 1.5).toFixed(2)} l S`
+  );
+  p.restore();
+}
+
 type TableRowItem = {
   username: string;
   name: string;
   nameColor?: RGB;
+  verified?: boolean;
 };
 
 type TableSpec = {
@@ -913,11 +930,17 @@ function drawTableChunk(
   // Row text
   rowSlice.forEach((row, idx) => {
     const base = boxTop + hdrH + idx * rowH + 13.5;
-    p.text(truncateToWidth(row.username, colSplit - x - 24, 9.0), x + 14, base, {
+    const maxUserW = row.verified ? colSplit - x - 38 : colSplit - x - 24;
+    const drawnUser = truncateToWidth(row.username, maxUserW, 9.0);
+    p.text(drawnUser, x + 14, base, {
       size: 9.0,
       color: C.deepPurple,
       align: "left",
     });
+    if (row.verified) {
+      const userTextW = estimateTextWidth(drawnUser, 9.0, false);
+      drawVerifiedBadge(p, x + 14 + userTextW + 7.5, base - 3.0);
+    }
     p.text(truncateToWidth(row.name, x + w - colSplit - 24, 8.8), colSplit + 14, base, {
       size: 8.8,
       color: row.nameColor ?? C.mutedPurple,
@@ -958,6 +981,7 @@ function buildUserRows(
       username: `${idx + 1}. @${u.username}`,
       name,
       nameColor,
+      verified: Boolean(u.is_verified),
     };
   });
 }

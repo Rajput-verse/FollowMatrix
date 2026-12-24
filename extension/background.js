@@ -130,7 +130,11 @@ function computeFollowDiff(followers, following) {
   const mutuals = [];
   for (const [key, user] of followingMap) {
     if (followerMap.has(key)) {
-      mutuals.push(user);
+      const f = followerMap.get(key);
+      mutuals.push({
+        ...user,
+        is_verified: Boolean(user.is_verified || f?.is_verified),
+      });
     } else {
       notFollowingBack.push(user);
     }
@@ -371,6 +375,7 @@ async function fetchIgList(userId, kind, csrfToken, onProgress) {
         username: u.username,
         pk,
         full_name: u.full_name || "",
+        is_verified: Boolean(u.is_verified),
       });
     }
 

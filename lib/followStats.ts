@@ -2,6 +2,7 @@ export type IgUser = {
   username: string;
   pk?: string;
   full_name?: string;
+  is_verified?: boolean;
 };
 
 export type FollowDiffResult = {
@@ -55,6 +56,7 @@ export function computeFollowDiff(
         username: user.username,
         pk: user.pk ? String(user.pk) : undefined,
         full_name: user.full_name || "",
+        is_verified: Boolean(user.is_verified),
       });
     }
   }
@@ -68,6 +70,7 @@ export function computeFollowDiff(
         username: user.username,
         pk: user.pk ? String(user.pk) : undefined,
         full_name: user.full_name || "",
+        is_verified: Boolean(user.is_verified),
       });
     }
   }
@@ -77,7 +80,11 @@ export function computeFollowDiff(
 
   for (const [key, user] of followingMap) {
     if (followerMap.has(key)) {
-      mutuals.push(user);
+      const f = followerMap.get(key);
+      mutuals.push({
+        ...user,
+        is_verified: Boolean(user.is_verified || f?.is_verified),
+      });
     } else {
       notFollowingBack.push(user);
     }
