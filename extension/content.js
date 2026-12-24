@@ -106,3 +106,114 @@ function injectButton() {
 
 injectButton();
 new MutationObserver(injectButton).observe(document.body, { childList: true, subtree: true });
+
+// Passive Sent Follow Request observer (zero tokens, zero extra API calls):
+// Detects when the user views or sends a follow request ("Requested") on any private Instagram profile.
+(function initSentRequestObserver() {
+  const RESERVED = new Set([
+    "explore",
+    "reels",
+    "direct",
+    "accounts",
+    "stories",
+    "notifications",
+    "create",
+    "p",
+    "reel",
+    "tv",
+    "about",
+    "legal",
+  ]);
+  let lastObservedKey = "";
+
+  function getProfileHandleFromPath() {
+    const m = window.location.pathname.match(/^\/([a-zA-Z0-9._]+)\/?$/);
+    if (!m?.[1]) return "";
+    const handle = m[1];
+    if (RESERVED.has(handle.toLowerCase())) return "";
+    return handle;
+  }
+
+  function scanProfileRequestedButton() {
+    const handle = getProfileHandleFromPath();
+    if (!handle) return;
+    const header = document.querySelector("header") || document.querySelector("main");
+    if (!header) return;
+
+    const buttons = Array.from(header.querySelectorAll("button"));
+    const hasRequested = buttons.some(
+      (b) => (b.textContent || "").trim().toLowerCase() === "requested"
+    );
+    if (!hasRequested) return;
+
+    const key = `${handle.toLowerCase()}:pending`;
+    if (key === lastObservedKey) return;
+    lastObservedKey = key;
+
+    const isVerified = Boolean(
+      header.querySelector('svg[aria-label="Verified"], title') &&
+        Array.from(header.querySelectorAll("svg")).some((s) =>
+          /verified/i.test(s.getAttribute("aria-label") || s.textContent || "")
+        )
+    );
+    try {
+      chrome.runtime.sendMessage(
+        {
+          type: "SENT_REQUEST_OBSERVED",
+          username: handle,
+          action: "pending",
+          isVerified,
+        },
+        () => {
+          void chrome.runtime.lastError;
+        }
+      );
+    } catch {
+      // Ignore if extension reloaded
+    }
+  }
+
+  // Also detect clicks on Follow / Unfollow (cancel pending request) on profile pages
+  document.addEventListener(
+    "click",
+    (e) => {
+      const btn = e.target instanceof Element ? e.target.closest("button") : null;
+      if (!btn) return;
+      const txt = (btn.textContent || "").trim().toLowerCase();
+      const handle = getProfileHandleFromPath();
+      if (!handle) return;
+
+      if (txt === "follow" || txt === "follow back") {
+        setTimeout(scanProfileRequestedButton, 900);
+        setTimeout(scanProfileRequestedButton, 2000);
+      } else if (txt === "unfollow") {
+        // Confirm if user cancelled their own pending request in the confirmation dialog
+        if (lastObservedKey === `${handle.toLowerCase()}:pending`) {
+          lastObservedKey = "";
+          try {
+            chrome.runtime.sendMessage(
+              { type: "SENT_REQUEST_OBSERVED", username: handle, action: "cancelled" },
+              () => {
+                void chrome.runtime.lastError;
+              }
+            );
+          } catch {
+            // Ignore
+          }
+        }
+      }
+    },
+    true
+  );
+
+  let scanTimer = 0;
+  new MutationObserver(() => {
+    if (scanTimer) return;
+    scanTimer = setTimeout(() => {
+      scanTimer = 0;
+      scanProfileRequestedButton();
+    }, 650);
+  }).observe(document.body, { childList: true, subtree: true });
+
+  setTimeout(scanProfileRequestedButton, 1200);
+})();
