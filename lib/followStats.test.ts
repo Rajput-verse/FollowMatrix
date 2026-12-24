@@ -26,11 +26,38 @@ describe("computeFollowDiff", () => {
   });
 
   it("computes scan-to-scan unfollowers and new followers", () => {
-    const prev = [{ username: "a" }, { username: "b" }];
-    const curr = [{ username: "b" }, { username: "c" }];
+    const prev = [{ username: "a", pk: "1" }, { username: "b", pk: "2" }];
+    const curr = [{ username: "b", pk: "2" }, { username: "c", pk: "3" }];
     const hist = computeHistoryDiff(curr, prev);
     expect(hist.newUnfollowers).toEqual(["a"]);
     expect(hist.newFollowers).toEqual(["c"]);
+    expect(hist.renamedUsers).toEqual([]);
+  });
+
+  it("never flags username-changed accounts as unfollowers when pk matches", () => {
+    const prev = [
+      { username: "old_rahul", pk: "998877" },
+      { username: "real_unfollower", pk: "112233" },
+    ];
+    const curr = [
+      { username: "rahul_official", pk: "998877" },
+      { username: "brand_new_fan", pk: "445566" },
+    ];
+    const hist = computeHistoryDiff(curr, prev);
+    expect(hist.newUnfollowers).toEqual(["real_unfollower"]);
+    expect(hist.newFollowers).toEqual(["brand_new_fan"]);
+    expect(hist.renamedUsers).toEqual([
+      { oldUsername: "old_rahul", newUsername: "rahul_official", pk: "998877" },
+    ]);
+
+    // Also verify computeFollowDiff matches by pk even if handle changed mid-sync
+    const diff = computeFollowDiff(
+      [{ username: "old_rahul", pk: "998877" }],
+      [{ username: "rahul_official", pk: "998877" }]
+    );
+    expect(diff.notFollowingBack).toEqual([]);
+    expect(diff.youDontFollowBack).toEqual([]);
+    expect(diff.mutuals.length).toBe(1);
   });
 
   it("computes advanced metrics and validates pro keys", () => {

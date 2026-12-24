@@ -112,28 +112,41 @@ function isValidProKey(key) {
 }
 
 function computeFollowDiff(followers, following) {
-  const followerMap = new Map();
+  const followerByPk = new Map();
+  const followerByUser = new Map();
+  const uniqueFollowers = [];
   for (const user of followers) {
     if (!user?.username) continue;
-    const key = user.username.toLowerCase();
-    if (!followerMap.has(key)) followerMap.set(key, user);
+    const pk = user.pk ? String(user.pk).trim() : "";
+    const uname = user.username.toLowerCase();
+    if ((pk && followerByPk.has(pk)) || followerByUser.has(uname)) continue;
+    if (pk) followerByPk.set(pk, user);
+    followerByUser.set(uname, user);
+    uniqueFollowers.push(user);
   }
 
-  const followingMap = new Map();
+  const followingByPk = new Map();
+  const followingByUser = new Map();
+  const uniqueFollowing = [];
   for (const user of following) {
     if (!user?.username) continue;
-    const key = user.username.toLowerCase();
-    if (!followingMap.has(key)) followingMap.set(key, user);
+    const pk = user.pk ? String(user.pk).trim() : "";
+    const uname = user.username.toLowerCase();
+    if ((pk && followingByPk.has(pk)) || followingByUser.has(uname)) continue;
+    if (pk) followingByPk.set(pk, user);
+    followingByUser.set(uname, user);
+    uniqueFollowing.push(user);
   }
 
   const notFollowingBack = [];
   const mutuals = [];
-  for (const [key, user] of followingMap) {
-    if (followerMap.has(key)) {
-      const f = followerMap.get(key);
+  for (const user of uniqueFollowing) {
+    const pk = user.pk ? String(user.pk).trim() : "";
+    const matched = (pk && followerByPk.get(pk)) || followerByUser.get(user.username.toLowerCase());
+    if (matched) {
       mutuals.push({
         ...user,
-        is_verified: Boolean(user.is_verified || f?.is_verified),
+        is_verified: Boolean(user.is_verified || matched.is_verified),
       });
     } else {
       notFollowingBack.push(user);
@@ -141,8 +154,10 @@ function computeFollowDiff(followers, following) {
   }
 
   const youDontFollowBack = [];
-  for (const [key, user] of followerMap) {
-    if (!followingMap.has(key)) {
+  for (const user of uniqueFollowers) {
+    const pk = user.pk ? String(user.pk).trim() : "";
+    const matched = (pk && followingByPk.get(pk)) || followingByUser.get(user.username.toLowerCase());
+    if (!matched) {
       youDontFollowBack.push(user);
     }
   }

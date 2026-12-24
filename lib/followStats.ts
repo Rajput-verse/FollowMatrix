@@ -11,9 +11,16 @@ export type FollowDiffResult = {
   mutuals: IgUser[];
 };
 
+export type RenamedUser = {
+  oldUsername: string;
+  newUsername: string;
+  pk: string;
+};
+
 export type HistoryDiffResult = {
   newUnfollowers: string[];
   newFollowers: string[];
+  renamedUsers: RenamedUser[];
 };
 
 export type AdvancedMetrics = {
@@ -47,43 +54,57 @@ export function computeFollowDiff(
   followers: IgUser[],
   following: IgUser[]
 ): FollowDiffResult {
-  const followerMap = new Map<string, IgUser>();
+  const followerByPk = new Map<string, IgUser>();
+  const followerByUser = new Map<string, IgUser>();
+  const uniqueFollowers: IgUser[] = [];
+
   for (const user of followers) {
     if (!user?.username) continue;
-    const key = user.username.toLowerCase();
-    if (!followerMap.has(key)) {
-      followerMap.set(key, {
-        username: user.username,
-        pk: user.pk ? String(user.pk) : undefined,
-        full_name: user.full_name || "",
-        is_verified: Boolean(user.is_verified),
-      });
-    }
+    const pk = user.pk ? String(user.pk).trim() : "";
+    const uname = user.username.toLowerCase();
+    if ((pk && followerByPk.has(pk)) || followerByUser.has(uname)) continue;
+    const clean: IgUser = {
+      username: user.username,
+      pk: pk || undefined,
+      full_name: user.full_name || "",
+      is_verified: Boolean(user.is_verified),
+    };
+    if (pk) followerByPk.set(pk, clean);
+    followerByUser.set(uname, clean);
+    uniqueFollowers.push(clean);
   }
 
-  const followingMap = new Map<string, IgUser>();
+  const followingByPk = new Map<string, IgUser>();
+  const followingByUser = new Map<string, IgUser>();
+  const uniqueFollowing: IgUser[] = [];
+
   for (const user of following) {
     if (!user?.username) continue;
-    const key = user.username.toLowerCase();
-    if (!followingMap.has(key)) {
-      followingMap.set(key, {
-        username: user.username,
-        pk: user.pk ? String(user.pk) : undefined,
-        full_name: user.full_name || "",
-        is_verified: Boolean(user.is_verified),
-      });
-    }
+    const pk = user.pk ? String(user.pk).trim() : "";
+    const uname = user.username.toLowerCase();
+    if ((pk && followingByPk.has(pk)) || followingByUser.has(uname)) continue;
+    const clean: IgUser = {
+      username: user.username,
+      pk: pk || undefined,
+      full_name: user.full_name || "",
+      is_verified: Boolean(user.is_verified),
+    };
+    if (pk) followingByPk.set(pk, clean);
+    followingByUser.set(uname, clean);
+    uniqueFollowing.push(clean);
   }
 
   const notFollowingBack: IgUser[] = [];
   const mutuals: IgUser[] = [];
 
-  for (const [key, user] of followingMap) {
-    if (followerMap.has(key)) {
-      const f = followerMap.get(key);
+  for (const user of uniqueFollowing) {
+    const matched =
+      (user.pk && followerByPk.get(user.pk)) ||
+      followerByUser.get(user.username.toLowerCase());
+    if (matched) {
       mutuals.push({
         ...user,
-        is_verified: Boolean(user.is_verified || f?.is_verified),
+        is_verified: Boolean(user.is_verified || matched.is_verified),
       });
     } else {
       notFollowingBack.push(user);
@@ -91,8 +112,11 @@ export function computeFollowDiff(
   }
 
   const youDontFollowBack: IgUser[] = [];
-  for (const [key, user] of followerMap) {
-    if (!followingMap.has(key)) {
+  for (const user of uniqueFollowers) {
+    const matched =
+      (user.pk && followingByPk.get(user.pk)) ||
+      followingByUser.get(user.username.toLowerCase());
+    if (!matched) {
       youDontFollowBack.push(user);
     }
   }
@@ -101,34 +125,63 @@ export function computeFollowDiff(
 }
 
 /**
- * Compares two snapshots to find who unfollowed you or newly followed you since the previous scan.
+ * Compares two snapshots to find true unfollowers & new followers.
+ * Matches by permanent Instagram numeric user ID (`pk`) first so accounts that
+ * merely changed their username are NEVER falsely reported as unfollowers.
  */
 export function computeHistoryDiff(
   currentFollowers: IgUser[],
   previousFollowers: IgUser[]
 ): HistoryDiffResult {
-  const currentSet = new Set(
-    currentFollowers.map((u) => u.username.toLowerCase())
-  );
-  const prevSet = new Set(
-    previousFollowers.map((u) => u.username.toLowerCase())
-  );
+  const currByPk = new Map<string, IgUser>();
+  const currByUser = new Map<string, IgUser>();
+  for (const u of currentFollowers) {
+    if (!u?.username) continue;
+    const pk = u.pk ? String(u.pk).trim() : "";
+    if (pk) currByPk.set(pk, u);
+    currByUser.set(u.username.toLowerCase(), u);
+  }
+
+  const prevByPk = new Map<string, IgUser>();
+  const prevByUser = new Map<string, IgUser>();
+  for (const u of previousFollowers) {
+    if (!u?.username) continue;
+    const pk = u.pk ? String(u.pk).trim() : "";
+    if (pk) prevByPk.set(pk, u);
+    prevByUser.set(u.username.toLowerCase(), u);
+  }
 
   const newUnfollowers: string[] = [];
+  const renamedUsers: RenamedUser[] = [];
+
   for (const prev of previousFollowers) {
-    if (!currentSet.has(prev.username.toLowerCase())) {
-      newUnfollowers.push(prev.username);
+    if (!prev?.username) continue;
+    const pk = prev.pk ? String(prev.pk).trim() : "";
+    if (pk && currByPk.has(pk)) {
+      const curr = currByPk.get(pk)!;
+      if (curr.username.toLowerCase() !== prev.username.toLowerCase()) {
+        renamedUsers.push({
+          oldUsername: prev.username,
+          newUsername: curr.username,
+          pk,
+        });
+      }
+      continue;
     }
+    if (currByUser.has(prev.username.toLowerCase())) continue;
+    newUnfollowers.push(prev.username);
   }
 
   const newFollowers: string[] = [];
   for (const curr of currentFollowers) {
-    if (!prevSet.has(curr.username.toLowerCase())) {
-      newFollowers.push(curr.username);
-    }
+    if (!curr?.username) continue;
+    const pk = curr.pk ? String(curr.pk).trim() : "";
+    if (pk && prevByPk.has(pk)) continue;
+    if (prevByUser.has(curr.username.toLowerCase())) continue;
+    newFollowers.push(curr.username);
   }
 
-  return { newUnfollowers, newFollowers };
+  return { newUnfollowers, newFollowers, renamedUsers };
 }
 
 export function computeAdvancedMetrics(

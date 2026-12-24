@@ -29,6 +29,10 @@ function sanitizeCompactUsers(raw: unknown): IgUser[] {
     if (item && typeof item.username === "string" && item.username.trim()) {
       out.push({
         username: item.username.trim().slice(0, 64),
+        pk:
+          item.pk !== undefined && item.pk !== null && String(item.pk).trim()
+            ? String(item.pk).trim().slice(0, 40)
+            : undefined,
         full_name:
           typeof item.full_name === "string" ? item.full_name.slice(0, 80) : "",
         is_verified: Boolean(item.is_verified),

@@ -288,17 +288,57 @@ function computeHistoryDiff(currentSnap, prevSnap) {
     ...(prevSnap.mutuals || []),
     ...(prevSnap.youDontFollowBack || []),
   ];
-  const currSet = new Set(currFollowers.map((u) => u.username.toLowerCase()));
-  const prevSet = new Set(prevFollowers.map((u) => u.username.toLowerCase()));
 
-  return {
-    newUnfollowers: prevFollowers
-      .filter((u) => !currSet.has(u.username.toLowerCase()))
-      .map((u) => u.username),
-    newFollowers: currFollowers
-      .filter((u) => !prevSet.has(u.username.toLowerCase()))
-      .map((u) => u.username),
-  };
+  // Match by permanent Instagram numeric user ID (`pk`) first so username renames
+  // NEVER appear as false unfollowers or false new followers!
+  const currByPk = new Map();
+  const currByUser = new Map();
+  for (const u of currFollowers) {
+    if (!u?.username) continue;
+    const pk = u.pk ? String(u.pk).trim() : "";
+    if (pk) currByPk.set(pk, u);
+    currByUser.set(u.username.toLowerCase(), u);
+  }
+
+  const prevByPk = new Map();
+  const prevByUser = new Map();
+  for (const u of prevFollowers) {
+    if (!u?.username) continue;
+    const pk = u.pk ? String(u.pk).trim() : "";
+    if (pk) prevByPk.set(pk, u);
+    prevByUser.set(u.username.toLowerCase(), u);
+  }
+
+  const newUnfollowers = [];
+  const renamedUsers = [];
+  for (const prev of prevFollowers) {
+    if (!prev?.username) continue;
+    const pk = prev.pk ? String(prev.pk).trim() : "";
+    if (pk && currByPk.has(pk)) {
+      const curr = currByPk.get(pk);
+      if (curr.username.toLowerCase() !== prev.username.toLowerCase()) {
+        renamedUsers.push({
+          oldUsername: prev.username,
+          newUsername: curr.username,
+          pk,
+        });
+      }
+      continue;
+    }
+    if (currByUser.has(prev.username.toLowerCase())) continue;
+    newUnfollowers.push(prev.username);
+  }
+
+  const newFollowers = [];
+  for (const curr of currFollowers) {
+    if (!curr?.username) continue;
+    const pk = curr.pk ? String(curr.pk).trim() : "";
+    if (pk && prevByPk.has(pk)) continue;
+    if (prevByUser.has(curr.username.toLowerCase())) continue;
+    newFollowers.push(curr.username);
+  }
+
+  return { newUnfollowers, newFollowers, renamedUsers };
 }
 
 function renderBarGraph(snapshot) {
@@ -415,6 +455,7 @@ function renderTimeline(snaps) {
       syncedAt: curr.syncedAt,
       newUnfollowers: d.newUnfollowers,
       newFollowers: d.newFollowers,
+      renamedUsers: d.renamedUsers || [],
     });
   }
 
@@ -457,14 +498,23 @@ function renderTimeline(snaps) {
     item.appendChild(dt);
 
     const summary = document.createElement("div");
-    if (ev.newUnfollowers.length === 0 && ev.newFollowers.length === 0) {
+    const renCount = (ev.renamedUsers || []).length;
+    if (ev.newUnfollowers.length === 0 && ev.newFollowers.length === 0 && renCount === 0) {
       summary.innerHTML = '<span style="color:var(--muted);">No follower changes in this scan</span>';
     } else {
-      summary.innerHTML = `<span class="red">-${ev.newUnfollowers.length} unfollowed</span> · <span class="green">+${ev.newFollowers.length} new followers</span>`;
+      const parts = [];
+      if (ev.newUnfollowers.length > 0 || ev.newFollowers.length > 0) {
+        parts.push(`<span class="red">-${ev.newUnfollowers.length} unfollowed</span>`);
+        parts.push(`<span class="green">+${ev.newFollowers.length} new followers</span>`);
+      }
+      if (renCount > 0) {
+        parts.push(`<span style="color:#c084fc;font-weight:700;">✎ ${renCount} renamed</span>`);
+      }
+      summary.innerHTML = parts.join(" · ");
     }
     item.appendChild(summary);
 
-    if (ev.newUnfollowers.length > 0 || ev.newFollowers.length > 0) {
+    if (ev.newUnfollowers.length > 0 || ev.newFollowers.length > 0 || renCount > 0) {
       const chips = document.createElement("div");
       chips.className = "tl-users";
       ev.newUnfollowers.slice(0, 5).forEach((uname) => {
@@ -483,6 +533,16 @@ function renderTimeline(snaps) {
         a.target = "_blank";
         a.rel = "noopener noreferrer";
         a.textContent = `+@${uname}`;
+        chips.appendChild(a);
+      });
+      (ev.renamedUsers || []).slice(0, 4).forEach((r) => {
+        const a = document.createElement("a");
+        a.className = "tl-chip renamed";
+        a.href = `https://www.instagram.com/${encodeURIComponent(r.newUsername)}/`;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.title = `Renamed from @${r.oldUsername} to @${r.newUsername} (still following)`;
+        a.textContent = `✎ @${r.oldUsername} → @${r.newUsername}`;
         chips.appendChild(a);
       });
       item.appendChild(chips);
@@ -570,6 +630,9 @@ function renderList() {
       checked ? " is-checked" : ""
     }`;
 
+    const leftWrap = document.createElement("div");
+    leftWrap.className = "pill-left";
+
     // Track-As-You-Go Checkmark button
     const chkBtn = document.createElement("button");
     chkBtn.type = "button";
@@ -584,9 +647,9 @@ function renderList() {
       saveUserMeta();
       renderList();
     });
-    pill.appendChild(chkBtn);
+    leftWrap.appendChild(chkBtn);
 
-    // Clickable Instagram profile link
+    // Clickable Instagram profile link (1 full row per account)
     const a = document.createElement("a");
     a.className = "pill-link";
     a.href = `https://www.instagram.com/${encodeURIComponent(u.username)}/`;
@@ -597,20 +660,40 @@ function renderList() {
 
     const nameSpan = document.createElement("span");
     nameSpan.className = "pill-handle";
-    nameSpan.textContent = u.full_name && q ? `@${u.username} (${u.full_name})` : `@${u.username}`;
+    nameSpan.textContent = `@${u.username}`;
     a.appendChild(nameSpan);
 
     if (u.is_verified) {
       a.appendChild(createVerifiedBadgeElement());
     }
 
+    if (u.full_name) {
+      const fnSpan = document.createElement("span");
+      fnSpan.className = "pill-fullname";
+      fnSpan.textContent = u.full_name;
+      a.appendChild(fnSpan);
+    }
+    leftWrap.appendChild(a);
+    pill.appendChild(leftWrap);
+
+    const rightWrap = document.createElement("div");
+    rightWrap.className = "pill-right";
     if (section) {
       const badge = document.createElement("span");
       badge.className = "sec-tag";
       badge.textContent = section;
-      a.appendChild(badge);
+      rightWrap.appendChild(badge);
     }
-    pill.appendChild(a);
+    const arrow = document.createElement("a");
+    arrow.className = "pill-open-arrow";
+    arrow.href = a.href;
+    arrow.target = "_blank";
+    arrow.rel = "noopener noreferrer";
+    arrow.style.cssText = "color:inherit;text-decoration:none;";
+    arrow.textContent = "↗";
+    arrow.title = `Open @${u.username} on Instagram`;
+    rightWrap.appendChild(arrow);
+    pill.appendChild(rightWrap);
 
     frag.appendChild(pill);
   }
