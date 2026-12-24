@@ -31,6 +31,11 @@ const proAnalytics = document.getElementById("proAnalytics");
 const metricFollowBackRate = document.getElementById("metricFollowBackRate");
 const metricReciprocity = document.getElementById("metricReciprocity");
 const metricFanRatio = document.getElementById("metricFanRatio");
+const mutualsPctPill = document.getElementById("mutualsPctPill");
+const gaugeMutuals = document.getElementById("gaugeMutuals");
+const gaugeFollowBack = document.getElementById("gaugeFollowBack");
+const gaugeReciprocity = document.getElementById("gaugeReciprocity");
+const gaugeFanRatio = document.getElementById("gaugeFanRatio");
 const historyDiffBox = document.getElementById("historyDiffBox");
 
 const barCard = document.getElementById("barCard");
@@ -521,6 +526,11 @@ function renderAll() {
     animateCounter(statNotFollowingBack, 0);
     animateCounter(statYouDontFollowBack, 0);
     animateCounter(statMutuals, 0);
+    if (mutualsPctPill) mutualsPctPill.textContent = "0% mutual";
+    if (gaugeMutuals) gaugeMutuals.style.width = "0%";
+    if (gaugeFollowBack) gaugeFollowBack.style.width = "0%";
+    if (gaugeReciprocity) gaugeReciprocity.style.width = "0%";
+    if (gaugeFanRatio) gaugeFanRatio.style.width = "0%";
     tabNfbCount.textContent = "0";
     tabYdfbCount.textContent = "0";
     tabMutCount.textContent = "0";
@@ -551,6 +561,11 @@ function renderAll() {
   animateCounter(statYouDontFollowBack, ydfb.length);
   animateCounter(statMutuals, mut.length);
 
+  const mutualRate =
+    snap.followingCount > 0 ? Math.min(100, Math.round((mut.length / snap.followingCount) * 100)) : 0;
+  if (mutualsPctPill) mutualsPctPill.textContent = `${mutualRate}% mutual`;
+  if (gaugeMutuals) gaugeMutuals.style.width = `${mutualRate}%`;
+
   tabNfbCount.textContent = String(nfb.length);
   tabYdfbCount.textContent = String(ydfb.length);
   tabMutCount.textContent = String(mut.length);
@@ -580,6 +595,14 @@ function renderAll() {
     animateCounter(metricFollowBackRate, followBackRate, { suffix: "%" });
     animateCounter(metricReciprocity, reciprocity, { suffix: "%" });
     animateCounter(metricFanRatio, fanRatioNum, { decimals: 2, suffix: "x" });
+
+    if (gaugeFollowBack) gaugeFollowBack.style.width = `${Math.min(100, followBackRate)}%`;
+    if (gaugeReciprocity) gaugeReciprocity.style.width = `${Math.min(100, reciprocity)}%`;
+    if (gaugeFanRatio) {
+      // Scale 0x..2x cleanly onto 0%..100% meter (1.0x sits nicely around 65%)
+      const ratioPct = Math.min(100, Math.max(8, Math.round((fanRatioNum / 1.5) * 100)));
+      gaugeFanRatio.style.width = `${ratioPct}%`;
+    }
 
     if (diff) {
       historyDiffBox.classList.add("visible");
@@ -876,15 +899,15 @@ chrome.runtime.sendMessage({ type: "GET_SYNC_STATE" }, (res) => {
     const ny = Math.max(-1, Math.min(1, ((e.clientY - rect.top) / rect.height) * 2 - 1));
 
     tiltRig.classList.add("is-tracking");
-    targetRx = -ny * 20;
-    targetRy = nx * 24;
-    targetTx = nx * 8;
-    targetTy = ny * 4;
+    targetRx = -ny * 18;
+    targetRy = nx * 22;
+    targetTx = nx * 4;
+    targetTy = ny * 2.5;
     // Solid attached 3D extrusion pivots cleanly opposite to tilt direction (zero gap)
-    targetSx = -nx * 0.75;
-    targetSy = 0.75 - ny * 0.45;
-    targetHx = 50 + nx * 32;
-    targetHy = 35 + ny * 26;
+    targetSx = -nx * 0.7;
+    targetSy = 0.75 - ny * 0.4;
+    targetHx = 50 + nx * 28;
+    targetHy = 35 + ny * 22;
 
     if (!rafId) rafId = requestAnimationFrame(applyTransform);
   });
@@ -949,6 +972,18 @@ if (unfollowerDismissBtn) {
           card.style.setProperty("--my", `${my.toFixed(1)}px`);
         });
       }
+    });
+  });
+
+  // Clicking color-coded Don't Follow Back / You Don't Follow Back / Mutuals stat cards jumps straight to that tab
+  document.querySelectorAll("[data-jump-tab]").forEach((card) => {
+    card.addEventListener("click", () => {
+      const targetTab = card.getAttribute("data-jump-tab");
+      if (!targetTab) return;
+      activeTab = targetTab;
+      tabButtons.forEach((b) => b.classList.toggle("active", b.dataset.tab === targetTab));
+      renderList();
+      userList.scrollIntoView({ behavior: "smooth", block: "nearest" });
     });
   });
 })();

@@ -67,6 +67,7 @@
       background: var(--bg);
       color: var(--text);
       font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      overflow-x: hidden;
     }
     body {
       width: 790px;
@@ -89,6 +90,8 @@
       margin-bottom: 12px;
       padding: 8px 6px 4px;
       isolation: isolate;
+      overflow: hidden;
+      width: 100%;
     }
     .header::before {
       content: "";
@@ -119,12 +122,15 @@
 
     .brand-hero {
       width: 100%;
+      height: 50px;
+      flex-shrink: 0;
       display: flex;
       align-items: center;
       justify-content: center;
       gap: 10px;
       perspective: 560px;
-      padding: 4px 0 2px;
+      overflow: hidden;
+      contain: layout paint;
       cursor: pointer;
     }
     .brand-wing {
@@ -158,12 +164,12 @@
     }
     .brand-orbit-ring {
       position: absolute;
-      width: 118%;
-      height: 145%;
+      width: 100%;
+      height: 112%;
       border-radius: 999px;
       border: 1px solid rgba(192, 132, 252, 0.22);
       box-shadow: inset 0 0 18px rgba(168, 85, 247, 0.12);
-      transform: translateZ(-18px) rotateX(68deg);
+      transform: translateZ(-14px) rotateX(68deg);
       pointer-events: none;
     }
     .brand-prism {
@@ -531,49 +537,112 @@
 
     .pro-toolbar {
       display: none;
-      flex-wrap: wrap;
-      align-items: center;
-      gap: 6px;
-      margin-bottom: 10px;
-      padding: 8px 10px;
-      border-radius: 10px;
-      background: var(--surface);
-      border: 1px solid var(--border);
+      flex-direction: column;
+      gap: 8px;
+      margin-bottom: 11px;
+      padding: 10px 11px;
+      border-radius: 13px;
+      background: linear-gradient(145deg, rgba(168, 85, 247, 0.08), rgba(255, 255, 255, 0.025));
+      border: 1px solid rgba(168, 85, 247, 0.24);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 8px 24px rgba(0, 0, 0, 0.22);
     }
     .pro-toolbar.visible { display: flex; }
-    .toolbar-label { font-size: 10px; color: var(--muted); font-weight: 600; text-transform: uppercase; }
+    .toolbar-row {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+    }
+    .toolbar-label {
+      width: 58px;
+      flex-shrink: 0;
+      font-size: 10px;
+      color: var(--muted);
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+    }
+    .toolbar-row .mini-select {
+      flex: 1;
+      min-width: 0;
+      width: 100%;
+      padding: 6.5px 10px;
+      border-radius: 9px;
+      background: rgba(10, 11, 22, 0.65);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      font-weight: 600;
+    }
+    body[data-theme="frost"] .toolbar-row .mini-select {
+      background: rgba(255, 255, 255, 0.9);
+      border-color: rgba(15, 23, 42, 0.14);
+    }
+    .toolbar-actions {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 7px;
+      width: 100%;
+      padding-top: 2px;
+    }
+    .btn-pdf-accent {
+      border: 1px solid rgba(192, 132, 252, 0.45);
+      background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(236, 72, 153, 0.16));
+      color: var(--text);
+      border-radius: 9px;
+      padding: 7px 11px;
+      font-size: 11.5px;
+      font-weight: 700;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      box-shadow: 0 4px 16px rgba(139, 92, 246, 0.2);
+      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+    }
+    .btn-pdf-accent:hover {
+      filter: brightness(1.12);
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(168, 85, 247, 0.34);
+    }
+    .btn-pdf-accent:active { transform: scale(0.97); }
 
     .stats {
       display: grid;
       grid-template-columns: repeat(5, minmax(0, 1fr));
-      gap: 7px;
+      gap: 8px;
       margin-bottom: 10px;
     }
     @media (max-width: 540px) {
       .stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .stat-mutuals { grid-column: 1 / -1; }
     }
-    /* #1 Cursor-Following Neon Spotlight Cards (Linear / Apple Style) */
+    /* #1 + #2 Crazy Neon Glass Bento Cards with Spotlight & Top Bevel */
     .stat {
       position: relative;
       overflow: hidden;
-      background: var(--surface);
+      background: linear-gradient(155deg, rgba(255, 255, 255, 0.065), rgba(255, 255, 255, 0.018));
       border: 1px solid var(--border);
-      border-radius: 11px;
-      padding: 8px 10px;
+      border-radius: 13px;
+      padding: 10px 11px;
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.09);
       transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.22s ease, box-shadow 0.22s ease;
       isolation: isolate;
+    }
+    body[data-theme="frost"] .stat {
+      background: linear-gradient(155deg, #ffffff, #f8faff);
+      box-shadow: 0 4px 14px rgba(15, 23, 42, 0.05);
     }
     .stat::before {
       content: "";
       position: absolute;
       inset: 0;
       border-radius: inherit;
-      padding: 1.25px;
+      padding: 1.3px;
       background: radial-gradient(
         130px circle at var(--mx, -200px) var(--my, -200px),
-        var(--accent),
-        rgba(236, 72, 153, 0.7) 40%,
-        transparent 75%
+        var(--card-glow, var(--accent)),
+        rgba(236, 72, 153, 0.65) 45%,
+        transparent 76%
       );
       -webkit-mask: linear-gradient(#fff 0 0) content-box, linear-gradient(#fff 0 0);
       -webkit-mask-composite: xor;
@@ -588,8 +657,8 @@
       inset: 0;
       border-radius: inherit;
       background: radial-gradient(
-        160px circle at var(--mx, -200px) var(--my, -200px),
-        rgba(168, 85, 247, 0.16),
+        165px circle at var(--mx, -200px) var(--my, -200px),
+        var(--card-tint, rgba(168, 85, 247, 0.2)),
         transparent 70%
       );
       opacity: 0;
@@ -597,29 +666,136 @@
       pointer-events: none;
       z-index: -1;
     }
-    body[data-theme="cyber"] .stat::after {
-      background: radial-gradient(160px circle at var(--mx, -200px) var(--my, -200px), rgba(6, 182, 212, 0.18), transparent 70%);
-    }
-    body[data-theme="emerald"] .stat::after {
-      background: radial-gradient(160px circle at var(--mx, -200px) var(--my, -200px), rgba(16, 185, 129, 0.18), transparent 70%);
-    }
-    body[data-theme="royal"] .stat::after {
-      background: radial-gradient(160px circle at var(--mx, -200px) var(--my, -200px), rgba(245, 158, 11, 0.18), transparent 70%);
-    }
     .stat:hover {
       transform: translateY(-2px);
-      box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 10px 26px rgba(0, 0, 0, 0.32);
     }
     .stat:hover::before,
     .stat:hover::after {
       opacity: 1;
     }
-    .stat-val {
-      font-size: 16px;
-      font-weight: 800;
-      font-variant-numeric: tabular-nums;
+
+    /* Signature Color-Coded Luxury Glass Accents per Stat Card */
+    .stat-followers {
+      --card-glow: #a855f7;
+      --card-tint: rgba(168, 85, 247, 0.22);
+      border-color: rgba(168, 85, 247, 0.28);
+      background: radial-gradient(circle at 92% 10%, rgba(168, 85, 247, 0.22), transparent 58%), linear-gradient(155deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
     }
-    .stat-lbl { font-size: 10px; color: var(--muted); margin-top: 2px; }
+    .stat-following {
+      --card-glow: #ec4899;
+      --card-tint: rgba(236, 72, 153, 0.22);
+      border-color: rgba(236, 72, 153, 0.28);
+      background: radial-gradient(circle at 92% 10%, rgba(236, 72, 153, 0.2), transparent 58%), linear-gradient(155deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015));
+    }
+    .stat-nfb {
+      --card-glow: #f43f5e;
+      --card-tint: rgba(244, 63, 94, 0.24);
+      border-color: rgba(244, 63, 94, 0.34);
+      background: radial-gradient(circle at 92% 10%, rgba(244, 63, 94, 0.22), transparent 60%), linear-gradient(155deg, rgba(244, 63, 94, 0.08), rgba(255, 255, 255, 0.015));
+      cursor: pointer;
+    }
+    .stat-ydfb {
+      --card-glow: #38bdf8;
+      --card-tint: rgba(56, 189, 248, 0.24);
+      border-color: rgba(56, 189, 248, 0.34);
+      background: radial-gradient(circle at 92% 10%, rgba(56, 189, 248, 0.22), transparent 60%), linear-gradient(155deg, rgba(56, 189, 248, 0.08), rgba(255, 255, 255, 0.015));
+      cursor: pointer;
+    }
+    .stat-mutuals {
+      --card-glow: #34d399;
+      --card-tint: rgba(52, 211, 153, 0.24);
+      border-color: rgba(52, 211, 153, 0.38);
+      background: radial-gradient(circle at 92% 15%, rgba(16, 185, 129, 0.26), transparent 58%), linear-gradient(135deg, rgba(16, 185, 129, 0.11), rgba(6, 182, 212, 0.04));
+      cursor: pointer;
+    }
+    .metric-fbr {
+      --card-glow: #fbbf24;
+      --card-tint: rgba(251, 191, 36, 0.22);
+      border-color: rgba(251, 191, 36, 0.32);
+      background: radial-gradient(circle at 90% 10%, rgba(245, 158, 11, 0.2), transparent 62%), linear-gradient(155deg, rgba(245, 158, 11, 0.07), rgba(255, 255, 255, 0.015));
+    }
+    .metric-rec {
+      --card-glow: #4ade80;
+      --card-tint: rgba(74, 222, 128, 0.22);
+      border-color: rgba(74, 222, 128, 0.32);
+      background: radial-gradient(circle at 90% 10%, rgba(16, 185, 129, 0.2), transparent 62%), linear-gradient(155deg, rgba(16, 185, 129, 0.07), rgba(255, 255, 255, 0.015));
+    }
+    .metric-ratio {
+      --card-glow: #38bdf8;
+      --card-tint: rgba(56, 189, 248, 0.22);
+      border-color: rgba(56, 189, 248, 0.32);
+      background: radial-gradient(circle at 90% 10%, rgba(56, 189, 248, 0.2), transparent 62%), linear-gradient(155deg, rgba(56, 189, 248, 0.07), rgba(255, 255, 255, 0.015));
+    }
+
+    .stat-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+    .stat-ico {
+      width: 22px;
+      height: 22px;
+      border-radius: 7px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 11px;
+      font-weight: 800;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      flex-shrink: 0;
+    }
+    .stat-followers .stat-ico { color: #d8b4fe; background: rgba(168, 85, 247, 0.2); border-color: rgba(168, 85, 247, 0.4); }
+    .stat-following .stat-ico { color: #f9a8d4; background: rgba(236, 72, 153, 0.2); border-color: rgba(236, 72, 153, 0.4); }
+    .stat-nfb .stat-ico { color: #fda4af; background: rgba(244, 63, 94, 0.22); border-color: rgba(244, 63, 94, 0.45); }
+    .stat-ydfb .stat-ico { color: #7dd3fc; background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.45); }
+    .stat-mutuals .stat-ico { color: #6ee7b7; background: rgba(16, 185, 129, 0.24); border-color: rgba(52, 211, 153, 0.5); }
+
+    .stat-val {
+      font-size: 19px;
+      font-weight: 900;
+      letter-spacing: -0.02em;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.1;
+    }
+    .stat-lbl { font-size: 10.5px; color: var(--muted); margin-top: 4px; font-weight: 600; }
+
+    .mutuals-hero-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .mutuals-pct-pill {
+      font-size: 10px;
+      font-weight: 800;
+      color: #6ee7b7;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.2);
+      border: 1px solid rgba(52, 211, 153, 0.45);
+    }
+    body[data-theme="frost"] .mutuals-pct-pill { color: #047857; }
+    .mini-gauge {
+      width: 100%;
+      height: 4.5px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.09);
+      overflow: hidden;
+      margin-top: 7px;
+    }
+    body[data-theme="frost"] .mini-gauge { background: rgba(15, 23, 42, 0.1); }
+    .mini-gauge-fill {
+      height: 100%;
+      width: 0%;
+      border-radius: inherit;
+      transition: width 0.75s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .gauge-emerald { background: linear-gradient(90deg, #10b981, #4ade80, #6ee7b7); box-shadow: 0 0 10px rgba(52, 211, 153, 0.7); }
+    .gauge-amber { background: linear-gradient(90deg, #f59e0b, #fbbf24, #fde047); box-shadow: 0 0 10px rgba(251, 191, 36, 0.7); }
+    .gauge-blue { background: linear-gradient(90deg, #6366f1, #38bdf8, #67e8f9); box-shadow: 0 0 10px rgba(56, 189, 248, 0.7); }
     .red { color: #f87171; }
     .blue { color: #38bdf8; }
     .green { color: #4ade80; }
@@ -1086,32 +1262,74 @@
   <div id="statusBar" class="status-bar"></div>
 
   <div id="proToolbar" class="pro-toolbar">
-    <span class="toolbar-label">Theme</span>
-    <select id="themeSelect" class="mini-select">
-      <option value="nebula">Midnight Nebula</option>
-      <option value="cyber">Cyber Neon</option>
-      <option value="emerald">Emerald Matrix</option>
-      <option value="royal">Royal Gold</option>
-      <option value="frost">Minimal Frost</option>
-    </select>
-    <span class="toolbar-label" style="margin-left:4px;">History</span>
-    <select id="historySelect" class="mini-select"></select>
-    <button id="pdfBtn" class="btn-ghost" style="margin-left:auto;">Download PDF Report</button>
-    <button id="switchFreeBtn" class="btn-ghost" title="Preview Free view">Free View</button>
+    <div class="toolbar-row">
+      <span class="toolbar-label">Theme</span>
+      <select id="themeSelect" class="mini-select">
+        <option value="nebula">Midnight Nebula</option>
+        <option value="cyber">Cyber Neon</option>
+        <option value="emerald">Emerald Matrix</option>
+        <option value="royal">Royal Gold</option>
+        <option value="frost">Minimal Frost</option>
+      </select>
+    </div>
+    <div class="toolbar-row">
+      <span class="toolbar-label">History</span>
+      <select id="historySelect" class="mini-select"></select>
+    </div>
+    <div class="toolbar-actions">
+      <button id="pdfBtn" class="btn-pdf-accent">✦ Download PDF Report</button>
+      <button id="switchFreeBtn" class="btn-ghost" title="Preview Free view">Free View</button>
+    </div>
   </div>
 
   <div class="stats">
-    <div class="stat"><div class="stat-val" id="statFollowers">0</div><div class="stat-lbl">Followers</div></div>
-    <div class="stat"><div class="stat-val" id="statFollowing">0</div><div class="stat-lbl">Following</div></div>
-    <div class="stat"><div class="stat-val red" id="statNotFollowingBack">0</div><div class="stat-lbl">Don't follow back</div></div>
-    <div class="stat"><div class="stat-val blue" id="statYouDontFollowBack">0</div><div class="stat-lbl">You don't follow back</div></div>
-    <div class="stat"><div class="stat-val green" id="statMutuals">0</div><div class="stat-lbl">Mutuals</div></div>
+    <div class="stat stat-followers">
+      <div class="stat-top"><div class="stat-val" id="statFollowers">0</div><span class="stat-ico">👥</span></div>
+      <div class="stat-lbl">Followers</div>
+    </div>
+    <div class="stat stat-following">
+      <div class="stat-top"><div class="stat-val" id="statFollowing">0</div><span class="stat-ico">↗</span></div>
+      <div class="stat-lbl">Following</div>
+    </div>
+    <div class="stat stat-nfb" data-jump-tab="notFollowingBack" title="View who doesn't follow back">
+      <div class="stat-top"><div class="stat-val red" id="statNotFollowingBack">0</div><span class="stat-ico">✕</span></div>
+      <div class="stat-lbl">Don't follow back</div>
+    </div>
+    <div class="stat stat-ydfb" data-jump-tab="youDontFollowBack" title="View who you don't follow back">
+      <div class="stat-top"><div class="stat-val blue" id="statYouDontFollowBack">0</div><span class="stat-ico">★</span></div>
+      <div class="stat-lbl">You don't follow back</div>
+    </div>
+    <div class="stat stat-mutuals" data-jump-tab="mutuals" title="View Mutuals">
+      <div class="mutuals-hero-row">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <span class="stat-ico">✦</span>
+          <div>
+            <div class="stat-val green" id="statMutuals">0</div>
+            <div class="stat-lbl" style="margin-top:1px;">Mutuals</div>
+          </div>
+        </div>
+        <span class="mutuals-pct-pill" id="mutualsPctPill">0% synced</span>
+      </div>
+      <div class="mini-gauge"><div id="gaugeMutuals" class="mini-gauge-fill gauge-emerald"></div></div>
+    </div>
   </div>
 
   <div id="proAnalytics" class="pro-analytics">
-    <div class="stat"><div class="stat-val amber" id="metricFollowBackRate">0%</div><div class="stat-lbl">Follow-back rate</div></div>
-    <div class="stat"><div class="stat-val green" id="metricReciprocity">0%</div><div class="stat-lbl">Reciprocity score</div></div>
-    <div class="stat"><div class="stat-val blue" id="metricFanRatio">0x</div><div class="stat-lbl">Follower/Following ratio</div></div>
+    <div class="stat metric-fbr">
+      <div class="stat-val amber" id="metricFollowBackRate">0%</div>
+      <div class="stat-lbl">Follow-back rate</div>
+      <div class="mini-gauge"><div id="gaugeFollowBack" class="mini-gauge-fill gauge-amber"></div></div>
+    </div>
+    <div class="stat metric-rec">
+      <div class="stat-val green" id="metricReciprocity">0%</div>
+      <div class="stat-lbl">Reciprocity score</div>
+      <div class="mini-gauge"><div id="gaugeReciprocity" class="mini-gauge-fill gauge-emerald"></div></div>
+    </div>
+    <div class="stat metric-ratio">
+      <div class="stat-val blue" id="metricFanRatio">0x</div>
+      <div class="stat-lbl">Follower/Following ratio</div>
+      <div class="mini-gauge"><div id="gaugeFanRatio" class="mini-gauge-fill gauge-blue"></div></div>
+    </div>
   </div>
 
   <div id="historyDiffBox" class="diff-box"></div>
