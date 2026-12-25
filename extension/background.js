@@ -11,11 +11,55 @@ const FREE_MONTHLY_SCAN_LIMIT = 5;
 const MAX_PRO_HISTORY = 20;
 const DEFAULT_BACKEND_URL = "https://follomatrix.vercel.app";
 const FALLBACK_BACKEND_URLS = [
+  "http://127.0.0.1:3000",
   "http://localhost:3000",
-  "https://followmatrix.vercel.app",
-  "https://www.follomatrix.com",
   "https://follow-matrix.vercel.app",
 ];
+
+// Salted SHA-256 hashes of permanent Owner VIP accounts (zero keys, zero plaintext handles)
+const OWNER_VIP_HASHES = new Set([
+  "22091687ce27fdecd44150015116ec5044b10c74c83096622ae2250f6280b3e0",
+  "93554a8b73c5992d9a6778324dd776d12ed18195dba003f7fb75752c13224ab0",
+]);
+
+async function isOwnerVipHandle(username) {
+  const clean = String(username || "").trim().replace(/^@/, "").toLowerCase();
+  if (!clean) return false;
+  try {
+    const bytes = new TextEncoder().encode(`fm_owner_v1:${clean}`);
+    const digest = await crypto.subtle.digest("SHA-256", bytes);
+    const hex = Array.from(new Uint8Array(digest))
+      .map((b) => b.toString(16).padStart(2, "0"))
+      .join("");
+    return OWNER_VIP_HASHES.has(hex);
+  } catch {
+    return false;
+  }
+}
+
+async function applyOwnerVipLocally(state, extraUsername = "") {
+  if (!state) return false;
+  const activeProfile =
+    (state.activeProfileId && state.profiles?.[state.activeProfileId]) || null;
+  const candidates = [extraUsername, activeProfile?.username].filter(Boolean);
+  let matched = false;
+  for (const name of candidates) {
+    if (await isOwnerVipHandle(name)) {
+      matched = true;
+      break;
+    }
+  }
+  if (matched) {
+    const changed = state.plan !== "pro" || !state.ownerVip;
+    state.plan = "pro";
+    state.ownerVip = true;
+    if (changed) {
+      await saveState(state);
+    }
+    return true;
+  }
+  return false;
+}
 
 function getBackendCandidates(state) {
   const list = [
@@ -29,7 +73,8 @@ function getBackendCandidates(state) {
 }
 
 async function postToBackend(state, path, body, timeoutMs = 3500) {
-  for (const base of getBackendCandidates(state)) {
+  const candidates = getBackendCandidates(state);
+  const attempts = candidates.map(async (base) => {
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
@@ -47,12 +92,17 @@ async function postToBackend(state, path, body, timeoutMs = 3500) {
       ) {
         return res;
       }
-    } catch {
+      throw new Error(`Invalid backend response (${res.status})`);
+    } catch (err) {
       clearTimeout(timer);
-      // Try next backend URL
+      throw err;
     }
+  });
+  try {
+    return await Promise.any(attempts);
+  } catch {
+    return null;
   }
-  return null;
 }
 
 async function trackBackendEvent(state, payload) {
@@ -123,6 +173,9 @@ function getCurrentMonthKey() {
 }
 
 async function syncPlanFromBackend(state) {
+  if (await applyOwnerVipLocally(state)) {
+    return { ok: true, found: true, plan: "pro", ownerVip: true, state };
+  }
   const activeProfile =
     (state?.activeProfileId && state.profiles?.[state.activeProfileId]) || null;
   if (!activeProfile?.userId && !activeProfile?.username) {
@@ -703,6 +756,7 @@ async function runSync(tabId) {
   isSyncing = true;
   try {
     const state = await loadState();
+    await applyOwnerVipLocally(state);
     const month = getCurrentMonthKey();
     if (state.scanUsage.month !== month) {
       state.scanUsage = { month, count: 0 };
@@ -730,6 +784,7 @@ async function runSync(tabId) {
     await broadcastStatus(tabId, "Detecting Instagram profile...");
     const prevUsername = state.profiles?.[userId]?.username || "";
     const profileInfo = await fetchIgProfileInfo(userId, csrfToken, prevUsername);
+    await applyOwnerVipLocally(state, profileInfo.username);
 
     let fCount = 0;
     let gCount = 0;
@@ -866,15 +921,15 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       .then((state) => healFallbackProfileUsernames(state))
       .then(async (state) => {
         let finalState = state;
-        // Sync plan immediately on open if not already verified Pro/Owner so Pro loads on frame 1
-        if (state.plan !== "pro" || !state.ownerVip) {
+        const isLocalOwner = await applyOwnerVipLocally(finalState);
+        if (!isLocalOwner && (finalState.plan !== "pro" || !finalState.ownerVip)) {
           const synced = await Promise.race([
-            syncPlanFromBackend(state).catch(() => null),
+            syncPlanFromBackend(finalState).catch(() => null),
             sleep(2500).then(() => null),
           ]);
           if (synced?.state) finalState = synced.state;
-        } else {
-          syncPlanFromBackend(state).catch(() => {});
+        } else if (!isLocalOwner) {
+          syncPlanFromBackend(finalState).catch(() => {});
         }
         sendResponse({ isSyncing, text: currentStatus, state: finalState });
         backfillLocalSnapshotsToAdmin(finalState).catch(() => {});
@@ -897,6 +952,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         await saveState(state);
         backfillLocalSnapshotsToAdmin(state).catch(() => {});
       }
+      await applyOwnerVipLocally(state, cleanUsername);
     });
     return false;
   }
@@ -987,6 +1043,10 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
 chrome.runtime.onInstalled.addListener(() => {
   loadState()
     .then((state) => healFallbackProfileUsernames(state))
+    .then(async (state) => {
+      await applyOwnerVipLocally(state);
+      return state;
+    })
     .then((state) => backfillLocalSnapshotsToAdmin(state))
     .catch(() => {});
 });
@@ -994,6 +1054,10 @@ chrome.runtime.onInstalled.addListener(() => {
 chrome.runtime.onStartup.addListener(() => {
   loadState()
     .then((state) => healFallbackProfileUsernames(state))
+    .then(async (state) => {
+      await applyOwnerVipLocally(state);
+      return state;
+    })
     .then((state) => backfillLocalSnapshotsToAdmin(state))
     .catch(() => {});
 });
