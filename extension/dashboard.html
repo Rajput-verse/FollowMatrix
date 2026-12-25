@@ -775,7 +775,22 @@
       border: 1px solid rgba(255, 255, 255, 0.14);
       flex-shrink: 0;
     }
-    .stat-followers .stat-ico { color: #d8b4fe; background: rgba(168, 85, 247, 0.2); border-color: rgba(168, 85, 247, 0.4); }
+    .stat-followers .stat-ico {
+      color: #e9d5ff;
+      background: linear-gradient(135deg, rgba(168, 85, 247, 0.3), rgba(192, 132, 252, 0.16));
+      border-color: rgba(192, 132, 252, 0.55);
+      box-shadow: 0 0 12px rgba(168, 85, 247, 0.28);
+    }
+    .stat-followers .stat-ico svg {
+      filter: drop-shadow(0 0 4px rgba(216, 180, 254, 0.65));
+    }
+    body[data-theme="frost"] .stat-followers .stat-ico {
+      color: #6d28d9;
+      background: rgba(139, 92, 246, 0.16);
+      border-color: rgba(139, 92, 246, 0.35);
+      box-shadow: none;
+    }
+    body[data-theme="frost"] .stat-followers .stat-ico svg { filter: none; }
     .stat-following .stat-ico { color: #f9a8d4; background: rgba(236, 72, 153, 0.2); border-color: rgba(236, 72, 153, 0.4); }
     .stat-nfb .stat-ico { color: #fda4af; background: rgba(244, 63, 94, 0.22); border-color: rgba(244, 63, 94, 0.45); }
     .stat-ydfb .stat-ico { color: #7dd3fc; background: rgba(56, 189, 248, 0.22); border-color: rgba(56, 189, 248, 0.45); }
@@ -1615,7 +1630,17 @@
 
   <div class="stats">
     <div class="stat stat-followers">
-      <div class="stat-top"><div class="stat-val" id="statFollowers">0</div><span class="stat-ico">👥</span></div>
+      <div class="stat-top">
+        <div class="stat-val" id="statFollowers">0</div>
+        <span class="stat-ico" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
+            <circle cx="9" cy="7" r="3.5" />
+            <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
+            <path d="M16 3.13a3.5 3.5 0 0 1 0 6.75" />
+          </svg>
+        </span>
+      </div>
       <div class="stat-lbl">Followers</div>
     </div>
     <div class="stat stat-following">

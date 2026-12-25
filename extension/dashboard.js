@@ -494,7 +494,7 @@ function renderTimeline(snaps) {
 
     const dt = document.createElement("div");
     dt.className = "tl-date";
-    dt.textContent = new Date(ev.syncedAt).toLocaleString();
+    dt.textContent = formatPrettyDateTime(ev.syncedAt);
     item.appendChild(dt);
 
     const summary = document.createElement("div");
@@ -700,6 +700,23 @@ function renderList() {
   userList.appendChild(frag);
 }
 
+function formatPrettyDateTime(iso) {
+  const d = new Date(iso);
+  if (isNaN(d.getTime())) return String(iso || "");
+  const datePart = d.toLocaleDateString("en-GB", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+  });
+  const timePart = d.toLocaleTimeString("en-US", {
+    hour: "numeric",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  });
+  return `${datePart}, ${timePart}`;
+}
+
 function formatProfileHandle(username) {
   if (!username || /^ig_\d+$/i.test(String(username).trim())) {
     return "instagram_user";
@@ -763,9 +780,7 @@ function renderAll() {
             (s, idx) =>
               `<option value="${idx}" ${
                 idx === selectedSnapshotIndex ? "selected" : ""
-              }>${idx === 0 ? "Latest · " : ""}${new Date(
-                s.syncedAt
-              ).toLocaleString()}</option>`
+              }>${idx === 0 ? "Latest · " : ""}${formatPrettyDateTime(s.syncedAt)}</option>`
           )
           .join("");
 
@@ -801,9 +816,9 @@ function renderAll() {
   }
 
   emptyState.style.display = "none";
-  syncedAtText.textContent = `@${formatProfileHandle(activeProfile?.username)} · ${new Date(
+  syncedAtText.textContent = `@${formatProfileHandle(activeProfile?.username)} · ${formatPrettyDateTime(
     snap.syncedAt
-  ).toLocaleString()}`;
+  )}`;
 
   const nfb = snap.notFollowingBack || [];
   const ydfb = snap.youDontFollowBack || [];
