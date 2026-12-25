@@ -2,25 +2,34 @@ import { NextRequest } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import {
   attachAdminCookie,
+  authenticateAdminSecret,
   clearAdminCookie,
+  getAdminActorLabel,
+  getAdminSession,
   getClientIpHash,
-  isValidAdminSecret,
-  verifyAdminCookie,
+  isAdminConfigured,
 } from "@/lib/security";
 import { noStoreJson } from "@/lib/apiHelpers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
-  const configured = Boolean(process.env.ADMIN_SECRET?.trim());
-  const authenticated = configured && verifyAdminCookie(req);
-  return noStoreJson({ configured, authenticated });
+  const configured = isAdminConfigured();
+  const session = configured
+    ? getAdminSession(req)
+    : { authenticated: false, actor: null, ownerLabel: "Owner Console" };
+  return noStoreJson({
+    configured,
+    authenticated: session.authenticated,
+    actor: session.actor,
+    ownerLabel: session.ownerLabel,
+  });
 }
 
 export async function POST(req: NextRequest) {
-  if (!process.env.ADMIN_SECRET?.trim()) {
+  if (!isAdminConfigured()) {
     return noStoreJson(
-      { error: "ADMIN_SECRET is not configured on the server." },
+      { error: "Admin passphrase is not configured on the server." },
       500
     );
   }
@@ -36,11 +45,19 @@ export async function POST(req: NextRequest) {
   const body = await req.json().catch(() => ({}));
   const secret = typeof body?.secret === "string" ? body.secret.trim() : "";
 
-  if (!isValidAdminSecret(secret)) {
-    return noStoreJson({ error: "Invalid admin passphrase." }, 401);
+  const actor = authenticateAdminSecret(secret);
+  if (!actor) {
+    return noStoreJson({ error: "Invalid co-founder passphrase." }, 401);
   }
 
-  return attachAdminCookie(noStoreJson({ ok: true }));
+  return attachAdminCookie(
+    noStoreJson({
+      ok: true,
+      actor,
+      ownerLabel: getAdminActorLabel(actor),
+    }),
+    actor
+  );
 }
 
 export async function DELETE() {

@@ -3,7 +3,13 @@ import os from "os";
 import path from "path";
 import { describe, expect, it } from "vitest";
 import { checkRateLimit } from "./rateLimit";
-import { deriveExtensionUserId, isUuid, sha256Hex } from "./security";
+import {
+  authenticateAdminSecret,
+  deriveExtensionUserId,
+  getAdminActorLabel,
+  isUuid,
+  sha256Hex,
+} from "./security";
 import {
   clearLocalLogs,
   deleteLocalLicense,
@@ -110,5 +116,24 @@ describe("security and rateLimit helpers", () => {
     expect(sanitized).toEqual([
       { username: "virat.kohli", pk: "12345", full_name: "Virat", is_verified: true },
     ]);
+  });
+
+  it("authenticates both Krish and Bhumika co-founder secrets safely", () => {
+    const prevK = process.env.ADMIN_SECRET;
+    const prevB = process.env.BHUMIKA_ADMIN_SECRET;
+    process.env.ADMIN_SECRET = "FM-KRISH-TEST";
+    process.env.BHUMIKA_ADMIN_SECRET = "FM-BHUMIKA-TEST";
+    try {
+      expect(authenticateAdminSecret("FM-KRISH-TEST")).toBe("krish");
+      expect(authenticateAdminSecret("FM-BHUMIKA-TEST")).toBe("bhumika");
+      expect(authenticateAdminSecret("wrong-secret")).toBeNull();
+      expect(getAdminActorLabel("krish")).toContain("Krish Kumar");
+      expect(getAdminActorLabel("bhumika")).toContain("Bhumika Rajput");
+    } finally {
+      if (prevK === undefined) delete process.env.ADMIN_SECRET;
+      else process.env.ADMIN_SECRET = prevK;
+      if (prevB === undefined) delete process.env.BHUMIKA_ADMIN_SECRET;
+      else process.env.BHUMIKA_ADMIN_SECRET = prevB;
+    }
   });
 });

@@ -130,6 +130,7 @@ const TIER_LABELS: Record<string, string> = {
 export default function AdminConsolePage() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
+  const [ownerLabel, setOwnerLabel] = useState("Co-Founder Console");
   const [configured, setConfigured] = useState(true);
   const [secretInput, setSecretInput] = useState("");
   const [showSecret, setShowSecret] = useState(false);
@@ -209,6 +210,7 @@ export default function AdminConsolePage() {
       .then((d) => {
         setConfigured(Boolean(d.configured));
         setAuthenticated(Boolean(d.authenticated));
+        if (d.ownerLabel) setOwnerLabel(String(d.ownerLabel));
         setAuthChecked(true);
         if (d.authenticated) loadOverview();
       })
@@ -249,6 +251,7 @@ export default function AdminConsolePage() {
       }
       setSecretInput("");
       setAuthenticated(true);
+      if (d.ownerLabel) setOwnerLabel(String(d.ownerLabel));
       loadOverview();
     } catch {
       setAuthError("Could not reach backend server.");
@@ -584,14 +587,14 @@ export default function AdminConsolePage() {
         >
           <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-purple-500/15 border border-purple-400/30 text-[10px] font-bold uppercase tracking-wider text-purple-200 mb-3">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-            Owner Console
+            Krish &amp; Bhumika · Co-Founders
           </div>
           <h1 className="text-2xl font-extrabold bg-gradient-to-r from-purple-300 via-pink-300 to-amber-200 bg-clip-text text-transparent">
             FOLLOWMATRIX ADMIN
           </h1>
           <p className="text-xs text-gray-400 mt-1.5 mb-5 leading-relaxed">
-            Unlock with your <code className="text-purple-300">ADMIN_SECRET</code> to
-            manage users, snapshots, Pro license keys, logs & live backend health.
+            Unlock with your Co-Founder passphrase (Krish or Bhumika) to manage users,
+            snapshots, Pro keys, logs &amp; live backend health.
           </p>
 
           {!configured && (
@@ -671,8 +674,8 @@ export default function AdminConsolePage() {
               <h1 className="text-2xl font-extrabold tracking-tight bg-gradient-to-r from-purple-400 via-pink-400 to-amber-300 bg-clip-text text-transparent">
                 FOLLOWMATRIX ADMIN
               </h1>
-              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/15 border border-purple-400/40 text-purple-200">
-                OWNER CONSOLE
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold uppercase bg-purple-500/15 border border-purple-400/40 text-purple-200">
+                {ownerLabel}
               </span>
               {h && (
                 <span

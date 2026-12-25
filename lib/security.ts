@@ -2,6 +2,8 @@ import { createHash, createHmac, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
 
 export const ADMIN_COOKIE_NAME = "fm_admin";
+export type AdminActor = "krish" | "bhumika";
+
 const UUID_RE =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -35,58 +37,126 @@ export function getClientIp(req: NextRequest): string {
 
 export function getClientIpHash(req: NextRequest): string {
   const ip = getClientIp(req);
-  const salt = process.env.ADMIN_SECRET || process.env.SUPABASE_SERVICE_ROLE_KEY || "fm-salt";
+  const salt =
+    process.env.ADMIN_SECRET ||
+    process.env.BHUMIKA_ADMIN_SECRET ||
+    process.env.SUPABASE_SERVICE_ROLE_KEY ||
+    "fm-salt";
   return sha256Hex(`${salt}:${ip}`).slice(0, 24);
 }
 
 function getSigningSecret(): string {
   return (
     process.env.ADMIN_SECRET ||
+    process.env.BHUMIKA_ADMIN_SECRET ||
     process.env.SUPABASE_SERVICE_ROLE_KEY ||
     ""
   ).trim();
 }
 
-export function isValidAdminSecret(candidate: string): boolean {
-  const expected = process.env.ADMIN_SECRET?.trim();
-  if (!expected || !candidate) return false;
+function safeCompare(candidate: string, expected: string | undefined): boolean {
+  const cleanExpected = expected?.trim();
+  if (!cleanExpected || !candidate) return false;
   const a = Buffer.from(candidate);
-  const b = Buffer.from(expected);
+  const b = Buffer.from(cleanExpected);
   if (a.length !== b.length) return false;
   return timingSafeEqual(a, b);
 }
 
-export function createAdminSessionToken(): string {
+export function isAdminConfigured(): boolean {
+  return Boolean(
+    process.env.ADMIN_SECRET?.trim() || process.env.BHUMIKA_ADMIN_SECRET?.trim()
+  );
+}
+
+export function getAdminActorLabel(actor: AdminActor | null): string {
+  if (actor === "bhumika") return "Bhumika Rajput · Co-Founder";
+  if (actor === "krish") return "Krish Kumar · Co-Founder";
+  return "Owner Console";
+}
+
+export function authenticateAdminSecret(candidate: string): AdminActor | null {
+  const clean = candidate.trim();
+  if (!clean) return null;
+  if (safeCompare(clean, process.env.ADMIN_SECRET)) return "krish";
+  if (safeCompare(clean, process.env.BHUMIKA_ADMIN_SECRET)) return "bhumika";
+  return null;
+}
+
+export function isValidAdminSecret(candidate: string): boolean {
+  return Boolean(authenticateAdminSecret(candidate));
+}
+
+export function createAdminSessionToken(actor: AdminActor = "krish"): string {
   const secret = getSigningSecret();
   const exp = Date.now() + 1000 * 60 * 60 * 24 * 7; // 7 days
-  const payload = `admin.${exp}`;
+  const payload = `admin.${exp}.${actor}`;
   const sig = createHmac("sha256", secret).update(payload).digest("hex");
   return `${payload}.${sig}`;
 }
 
-export function verifyAdminCookie(req: NextRequest): boolean {
+export function getAdminSession(req: NextRequest): {
+  authenticated: boolean;
+  actor: AdminActor | null;
+  ownerLabel: string;
+} {
   const secret = getSigningSecret();
-  if (!secret || !process.env.ADMIN_SECRET?.trim()) return false;
+  if (!secret || !isAdminConfigured()) {
+    return { authenticated: false, actor: null, ownerLabel: "Owner Console" };
+  }
   const token = req.cookies.get(ADMIN_COOKIE_NAME)?.value?.trim();
-  if (!token) return false;
+  if (!token) {
+    return { authenticated: false, actor: null, ownerLabel: "Owner Console" };
+  }
 
   const parts = token.split(".");
-  if (parts.length !== 3 || parts[0] !== "admin") return false;
-  const exp = Number(parts[1]);
-  if (!Number.isFinite(exp) || exp < Date.now()) return false;
+  let exp = 0;
+  let actor: AdminActor = "krish";
+  let payload = "";
+  let sig = "";
 
-  const payload = `${parts[0]}.${parts[1]}`;
+  if (parts.length === 4 && parts[0] === "admin") {
+    exp = Number(parts[1]);
+    actor = parts[2] === "bhumika" ? "bhumika" : "krish";
+    payload = `${parts[0]}.${parts[1]}.${parts[2]}`;
+    sig = parts[3];
+  } else if (parts.length === 3 && parts[0] === "admin") {
+    // Legacy 3-part token backwards compatibility
+    exp = Number(parts[1]);
+    actor = "krish";
+    payload = `${parts[0]}.${parts[1]}`;
+    sig = parts[2];
+  } else {
+    return { authenticated: false, actor: null, ownerLabel: "Owner Console" };
+  }
+
+  if (!Number.isFinite(exp) || exp < Date.now()) {
+    return { authenticated: false, actor: null, ownerLabel: "Owner Console" };
+  }
+
   const expectedSig = createHmac("sha256", secret).update(payload).digest("hex");
-  const a = Buffer.from(parts[2]);
-  const b = Buffer.from(expectedSig);
-  if (a.length !== b.length) return false;
-  return timingSafeEqual(a, b);
+  if (!safeCompare(sig, expectedSig)) {
+    return { authenticated: false, actor: null, ownerLabel: "Owner Console" };
+  }
+
+  return {
+    authenticated: true,
+    actor,
+    ownerLabel: getAdminActorLabel(actor),
+  };
 }
 
-export function attachAdminCookie(res: NextResponse): NextResponse {
+export function verifyAdminCookie(req: NextRequest): boolean {
+  return getAdminSession(req).authenticated;
+}
+
+export function attachAdminCookie(
+  res: NextResponse,
+  actor: AdminActor = "krish"
+): NextResponse {
   res.cookies.set({
     name: ADMIN_COOKIE_NAME,
-    value: createAdminSessionToken(),
+    value: createAdminSessionToken(actor),
     httpOnly: true,
     sameSite: "lax",
     path: "/",
