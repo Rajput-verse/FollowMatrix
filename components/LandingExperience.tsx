@@ -1,7 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
+import {
+  CurrencyCode,
+  detectBrowserCurrency,
+  getAllPlansForCurrency,
+  isPlanId,
+  normalizeCurrency,
+  PlanId,
+} from "@/lib/pricing";
 
 const CHROME_EXTENSION_URL =
   process.env.NEXT_PUBLIC_CHROME_EXTENSION_URL ||
@@ -21,45 +29,6 @@ const STARS = Array.from({ length: 42 }, (_, i) => ({
   size: (i % 3) + 1,
   opacity: 0.18 + ((i * 17) % 50) / 100,
 }));
-
-const PRO_TIERS = [
-  {
-    id: "1w",
-    label: "1 Week",
-    price: "₹9",
-    perDay: "₹1.29 / day",
-    badge: "Quick Try",
-    accent: "from-sky-400 to-indigo-400",
-    ring: "border-sky-400/70 bg-sky-500/15 shadow-[0_0_32px_rgba(56,189,248,0.35)]",
-  },
-  {
-    id: "1m",
-    label: "1 Month",
-    price: "₹29",
-    perDay: "₹0.97 / day",
-    badge: "Most Popular",
-    accent: "from-amber-300 via-pink-400 to-fuchsia-400",
-    ring: "border-amber-400/80 bg-gradient-to-br from-amber-500/20 via-rose-500/15 to-purple-500/20 shadow-[0_0_40px_rgba(245,158,11,0.38)]",
-  },
-  {
-    id: "3m",
-    label: "3 Months",
-    price: "₹79",
-    perDay: "₹0.88 / day",
-    badge: "Save 10%",
-    accent: "from-fuchsia-400 to-purple-400",
-    ring: "border-fuchsia-400/75 bg-fuchsia-500/15 shadow-[0_0_34px_rgba(217,70,239,0.35)]",
-  },
-  {
-    id: "6m",
-    label: "6 Months",
-    price: "₹149",
-    perDay: "₹0.83 / day",
-    badge: "Best Value",
-    accent: "from-emerald-300 to-cyan-300",
-    ring: "border-emerald-400/80 bg-emerald-500/15 shadow-[0_0_38px_rgba(16,185,129,0.38)]",
-  },
-] as const;
 
 const FREE_FEATURES = [
   {
@@ -146,9 +115,13 @@ export default function LandingExperience() {
   const [splashStage, setSplashStage] = useState<"active" | "fading" | "done">("active");
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [extNotice, setExtNotice] = useState(false);
-  const [selectedTierId, setSelectedTierId] = useState<(typeof PRO_TIERS)[number]["id"]>("1m");
+  const [currency, setCurrency] = useState<CurrencyCode>("INR");
+  const [detectedCountry, setDetectedCountry] = useState<string>("IN");
+  const [selectedTierId, setSelectedTierId] = useState<PlanId>("1m");
+  const [accountQuery, setAccountQuery] = useState<string>("");
 
-  const activeTier = PRO_TIERS.find((t) => t.id === selectedTierId) || PRO_TIERS[1];
+  const proTiers = useMemo(() => getAllPlansForCurrency(currency), [currency]);
+  const activeTier = proTiers.find((t) => t.id === selectedTierId) || proTiers[1];
 
   const freeReveal = useScrollReveal();
   const proReveal = useScrollReveal();
@@ -157,14 +130,28 @@ export default function LandingExperience() {
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const requestedPlan = params.get("plan");
-    if (
-      requestedPlan === "1w" ||
-      requestedPlan === "1m" ||
-      requestedPlan === "3m" ||
-      requestedPlan === "6m"
-    ) {
+    if (isPlanId(requestedPlan)) {
       setSelectedTierId(requestedPlan);
     }
+    const requestedAccount = params.get("account") || params.get("ig") || "";
+    if (requestedAccount) {
+      setAccountQuery(requestedAccount.replace(/^@+/, ""));
+    }
+    const explicitCurr = normalizeCurrency(params.get("currency"));
+    setCurrency(explicitCurr || detectBrowserCurrency());
+
+    fetch("/api/pricing", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => {
+        if (d?.ok) {
+          if (!explicitCurr && (d.currency === "INR" || d.currency === "USD")) {
+            setCurrency(d.currency);
+          }
+          if (typeof d.country === "string") setDetectedCountry(d.country);
+        }
+      })
+      .catch(() => {});
+
     const t1 = setTimeout(() => setSplashStage("fading"), 1550);
     const t2 = setTimeout(() => setSplashStage("done"), 2250);
     return () => {
@@ -172,6 +159,15 @@ export default function LandingExperience() {
       clearTimeout(t2);
     };
   }, []);
+
+  const checkoutHref = useMemo(() => {
+    const params = new URLSearchParams({
+      plan: selectedTierId,
+      currency,
+    });
+    if (accountQuery) params.set("ig", accountQuery);
+    return `/checkout?${params.toString()}`;
+  }, [selectedTierId, currency, accountQuery]);
 
   function handleHeroMouseMove(e: React.MouseEvent<HTMLDivElement>) {
     const rect = e.currentTarget.getBoundingClientRect();
@@ -530,7 +526,7 @@ export default function LandingExperience() {
                   </div>
                   <div className="flex items-baseline md:justify-end gap-1 mt-0.5">
                     <span className="text-4xl sm:text-5xl font-black bg-gradient-to-b from-white to-emerald-300 bg-clip-text text-transparent">
-                      ₹0
+                      {currency === "USD" ? "$0" : "₹0"}
                     </span>
                     <span className="text-xs text-emerald-200/75 font-semibold">/ month</span>
                   </div>
@@ -598,8 +594,34 @@ export default function LandingExperience() {
               {/* Header */}
               <div className="relative z-10 flex flex-col md:flex-row md:items-end justify-between gap-6 pb-8 border-b border-white/10">
                 <div>
-                  <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500/25 via-rose-500/25 to-purple-500/25 border border-amber-300/50 text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-200 shadow-[0_0_25px_rgba(245,158,11,0.3)]">
-                    ★ 02 · Pro Unlimited
+                  <div className="flex flex-wrap items-center gap-2.5">
+                    <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500/25 via-rose-500/25 to-purple-500/25 border border-amber-300/50 text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-200 shadow-[0_0_25px_rgba(245,158,11,0.3)]">
+                      ★ 02 · Pro Unlimited
+                    </div>
+                    <div className="inline-flex items-center rounded-full border border-white/15 bg-black/45 p-0.5 text-[11px]">
+                      <button
+                        type="button"
+                        onClick={() => setCurrency("INR")}
+                        className={`px-2.5 py-0.5 rounded-full font-bold transition ${
+                          currency === "INR"
+                            ? "bg-amber-400/25 text-amber-200"
+                            : "text-indigo-200/60 hover:text-white"
+                        }`}
+                      >
+                        🇮🇳 INR
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setCurrency("USD")}
+                        className={`px-2.5 py-0.5 rounded-full font-bold transition ${
+                          currency === "USD"
+                            ? "bg-sky-400/25 text-sky-200"
+                            : "text-indigo-200/60 hover:text-white"
+                        }`}
+                      >
+                        🌍 USD
+                      </button>
+                    </div>
                   </div>
                   <h2 className="text-3xl sm:text-5xl font-black mt-3 tracking-tight">
                     Unleash Full{" "}
@@ -608,8 +630,8 @@ export default function LandingExperience() {
                     </span>
                   </h2>
                   <p className="mt-2 text-xs sm:text-sm text-indigo-100/70 max-w-lg">
-                    Tap any pass below — pay seamlessly and unlock Pro directly on your Instagram
-                    account inside the FollowMatrix Chrome Extension.
+                    Auto-localized for <strong>{detectedCountry === "IN" ? "India (INR)" : `${detectedCountry} (USD)`}</strong> —
+                    pay securely via Razorpay and unlock Pro directly on your Instagram account.
                   </p>
                 </div>
 
@@ -620,7 +642,7 @@ export default function LandingExperience() {
                   </div>
                   <div className="flex items-baseline md:justify-end gap-2 mt-0.5">
                     <span className="text-4xl sm:text-5xl font-black bg-gradient-to-r from-amber-200 via-white to-pink-200 bg-clip-text text-transparent">
-                      {activeTier.price}
+                      {activeTier.display}
                     </span>
                     <span className="text-xs text-amber-200/80 font-semibold">
                       ({activeTier.perDay})
@@ -631,7 +653,7 @@ export default function LandingExperience() {
 
               {/* Interactive 3D Clickable Pricing Tier Cards */}
               <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-8">
-                {PRO_TIERS.map((tier) => {
+                {proTiers.map((tier) => {
                   const isActive = tier.id === selectedTierId;
                   return (
                     <button
@@ -654,7 +676,7 @@ export default function LandingExperience() {
                       <div
                         className={`text-3xl font-black mt-2 bg-gradient-to-r ${tier.accent} bg-clip-text text-transparent`}
                       >
-                        {tier.price}
+                        {tier.display}
                       </div>
 
                       <div className="text-[11px] text-indigo-200/65 mt-1 font-medium">
@@ -697,18 +719,26 @@ export default function LandingExperience() {
 
               {/* Pro CTA Row */}
               <div className="relative z-10 mt-9 flex flex-wrap items-center justify-between gap-4">
-                <a
-                  href={CHROME_EXTENSION_URL}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  onClick={handleExtensionClick}
-                  className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-purple-600 text-sm font-black text-white shadow-[0_14px_45px_rgba(244,63,94,0.48)] hover:scale-[1.03] hover:brightness-110 transition"
-                >
-                  <ChromeGlyph className="w-4 h-4" />
-                  <span>Get Extension &amp; Unlock {activeTier.label} ({activeTier.price})</span>
-                </a>
+                <div className="flex flex-wrap items-center gap-3">
+                  <Link
+                    href={checkoutHref}
+                    className="inline-flex items-center gap-2.5 px-8 py-4 rounded-2xl bg-gradient-to-r from-amber-400 via-rose-500 to-purple-600 text-sm font-black text-white shadow-[0_14px_45px_rgba(244,63,94,0.48)] hover:scale-[1.03] hover:brightness-110 transition"
+                  >
+                    <span>Pay {activeTier.display} &amp; Unlock {activeTier.label} →</span>
+                  </Link>
+                  <a
+                    href={CHROME_EXTENSION_URL}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={handleExtensionClick}
+                    className="inline-flex items-center gap-2 px-5 py-4 rounded-2xl border border-white/20 bg-white/[0.05] text-xs font-bold text-white hover:bg-white/10 transition"
+                  >
+                    <ChromeGlyph className="w-4 h-4" />
+                    <span>Add to Chrome</span>
+                  </a>
+                </div>
                 <span className="text-xs text-amber-200/75 font-medium">
-                  ✦ Instant Payment-to-Pro Unlock Inside Extension
+                  ✦ Secured by Razorpay · {currency === "INR" ? "UPI & Cards" : "International Cards & PayPal"}
                 </span>
               </div>
             </div>

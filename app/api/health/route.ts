@@ -1,5 +1,6 @@
 import { getSupabaseServer, isSupabaseConfigured } from "@/lib/supabaseServer";
 import { noStoreJson } from "@/lib/apiHelpers";
+import { getRazorpayConfig } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
 
@@ -7,6 +8,7 @@ export async function GET() {
   const hasSupabaseUrl = Boolean(process.env.SUPABASE_URL?.trim());
   const hasServiceKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
   const hasAdminSecret = Boolean(process.env.ADMIN_SECRET?.trim());
+  const razorpay = getRazorpayConfig();
 
   let dbConnected = false;
   let dbError: string | null = null;
@@ -57,6 +59,14 @@ export async function GET() {
         supabaseUrl: hasSupabaseUrl,
         supabaseServiceKey: hasServiceKey,
         adminSecret: hasAdminSecret,
+        razorpayConfigured: razorpay.configured,
+        razorpayMode: razorpay.mode,
+        razorpayWebhook: razorpay.webhookConfigured,
+      },
+      razorpay: {
+        configured: razorpay.configured,
+        mode: razorpay.mode,
+        webhookConfigured: razorpay.webhookConfigured,
       },
       database: {
         connected: dbConnected,

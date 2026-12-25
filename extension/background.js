@@ -105,6 +105,34 @@ async function postToBackend(state, path, body, timeoutMs = 3500) {
   }
 }
 
+async function getFromBackend(state, path, timeoutMs = 3500) {
+  const candidates = getBackendCandidates(state);
+  const attempts = candidates.map(async (base) => {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    try {
+      const res = await fetch(`${base}${path}`, {
+        method: "GET",
+        signal: controller.signal,
+      });
+      clearTimeout(timer);
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (res.ok && ct.includes("application/json")) {
+        return res;
+      }
+      throw new Error(`Invalid backend GET response (${res.status})`);
+    } catch (err) {
+      clearTimeout(timer);
+      throw err;
+    }
+  });
+  try {
+    return await Promise.any(attempts);
+  } catch {
+    return null;
+  }
+}
+
 async function trackBackendEvent(state, payload) {
   const res = await postToBackend(state, "/api/track", {
     source: "extension",
@@ -955,6 +983,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       await applyOwnerVipLocally(state, cleanUsername);
     });
     return false;
+  }
+
+  if (msg?.type === "GET_PRICING") {
+    loadState().then(async (state) => {
+      const res = await getFromBackend(state, "/api/pricing", 3000);
+      if (!res) {
+        sendResponse({ ok: false });
+        return;
+      }
+      const data = await res.json().catch(() => null);
+      if (data?.ok) {
+        sendResponse({
+          ok: true,
+          country: data.country,
+          currency: data.currency,
+          plans: data.plans,
+        });
+      } else {
+        sendResponse({ ok: false });
+      }
+    });
+    return true;
   }
 
   if (msg?.type === "CHECK_PRO_STATUS") {

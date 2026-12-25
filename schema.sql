@@ -75,8 +75,29 @@ create table if not exists pro_licenses (
   created_at timestamptz not null default now()
 );
 
+-- 5. Verified Razorpay payments (INR + USD multi-currency checkout)
+create table if not exists payments (
+  razorpay_payment_id text primary key,
+  razorpay_order_id text not null,
+  user_id uuid,
+  ig_username text,
+  ig_user_id text,
+  plan_tier text not null,
+  currency text not null default 'INR',
+  amount_minor int not null,
+  display_price text not null,
+  status text not null default 'captured',
+  source text not null default 'web',
+  expires_at timestamptz,
+  created_at timestamptz not null default now()
+);
+
+create index if not exists idx_payments_created on payments(created_at desc);
+create index if not exists idx_payments_ig_username on payments(ig_username);
+
 -- Strict Row Level Security: block direct public/anon reads & writes.
 alter table app_users enable row level security;
 alter table snapshots enable row level security;
 alter table activity_logs enable row level security;
 alter table pro_licenses enable row level security;
+alter table payments enable row level security;

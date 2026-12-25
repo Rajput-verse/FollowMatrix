@@ -64,13 +64,18 @@ export async function POST(req: NextRequest) {
   const supabase = getSupabaseServer();
 
   if (supabase) {
-    let row: { id: string; plan: string; ig_username: string | null } | null = null;
+    let row: {
+      id: string;
+      plan: string;
+      ig_username: string | null;
+      pro_key_used?: string | null;
+    } | null = null;
     let queryError = false;
 
     if (derivedId) {
       const { data, error } = await supabase
         .from("app_users")
-        .select("id, plan, ig_username")
+        .select("id, plan, ig_username, pro_key_used")
         .eq("id", derivedId)
         .maybeSingle();
       if (error) queryError = true;
@@ -80,7 +85,7 @@ export async function POST(req: NextRequest) {
     if (!row && !queryError && igUsername) {
       const { data, error } = await supabase
         .from("app_users")
-        .select("id, plan, ig_username")
+        .select("id, plan, ig_username, pro_key_used")
         .ilike("ig_username", igUsername)
         .order("last_seen_at", { ascending: false })
         .limit(1)
@@ -90,10 +95,42 @@ export async function POST(req: NextRequest) {
     }
 
     if (!queryError) {
+      let plan: "free" | "pro" = row?.plan === "pro" ? "pro" : "free";
+      let expiresAt: string | null = null;
+      let expired = false;
+
+      // Enforce automatic expiry for time-limited Razorpay passes (never affects Owner VIP or manual Admin grants)
+      if (row && plan === "pro" && typeof row.pro_key_used === "string" && row.pro_key_used.startsWith("RZP:")) {
+        const { data: payLog } = await supabase
+          .from("activity_logs")
+          .select("details")
+          .eq("event_type", "payment_completed")
+          .eq("user_id", row.id)
+          .order("created_at", { ascending: false })
+          .limit(1)
+          .maybeSingle();
+
+        const rawExp = payLog?.details?.expiresAt;
+        if (typeof rawExp === "string" && rawExp) {
+          expiresAt = rawExp;
+          const expMs = new Date(rawExp).getTime();
+          if (Number.isFinite(expMs) && expMs < Date.now()) {
+            plan = "free";
+            expired = true;
+            await supabase
+              .from("app_users")
+              .update({ plan: "free" })
+              .eq("id", row.id);
+          }
+        }
+      }
+
       return corsJson({
         ok: true,
         found: Boolean(row),
-        plan: row?.plan === "pro" ? "pro" : "free",
+        plan,
+        expired,
+        expiresAt,
         igUsername: row?.ig_username || igUsername,
       });
     }

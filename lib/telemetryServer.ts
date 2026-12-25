@@ -11,7 +11,9 @@ export type ActivityEventType =
   | "pdf_downloaded"
   | "pro_activated"
   | "plan_switched"
-  | "backfill_snapshot";
+  | "backfill_snapshot"
+  | "payment_initiated"
+  | "payment_completed";
 
 export type RecordActivityInput = {
   userId?: string | null;

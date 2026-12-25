@@ -3,6 +3,8 @@ import { getSupabaseServer, isSupabaseConfigured } from "@/lib/supabaseServer";
 import { readLocalAuditDb } from "@/lib/localAuditStore";
 import { computeFollowDiff, IgUser } from "@/lib/followStats";
 import { noStoreJson, requireAdmin } from "@/lib/apiHelpers";
+import { formatMinorAmount } from "@/lib/pricing";
+import { getRazorpayConfig } from "@/lib/razorpay";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,7 @@ export async function GET(req: NextRequest) {
   const hasSupabaseUrl = Boolean(process.env.SUPABASE_URL?.trim());
   const hasServiceKey = Boolean(process.env.SUPABASE_SERVICE_ROLE_KEY?.trim());
   const hasAdminSecret = Boolean(process.env.ADMIN_SECRET?.trim());
+  const razorpay = getRazorpayConfig();
 
   let supabaseConnected = false;
   let latencyMs: number | null = null;
@@ -81,9 +84,64 @@ export async function GET(req: NextRequest) {
     (a, b) => new Date(b.last_seen_at).getTime() - new Date(a.last_seen_at).getTime()
   );
 
-  let logs = (supabaseConnected ? cloudLogs : localDb!.logs).sort(
+  const allLogsSorted = (supabaseConnected ? cloudLogs : localDb!.logs).sort(
     (a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime()
   );
+
+  // Extract deduplicated verified Razorpay payments from activity_logs (works before & after optional payments table migration)
+  const seenPaymentIds = new Set<string>();
+  const payments: Array<{
+    payment_id: string;
+    order_id: string;
+    user_id: string | null;
+    ig_username: string | null;
+    plan_tier: string;
+    plan_label: string;
+    currency: "INR" | "USD";
+    amount_minor: number;
+    display_price: string;
+    expires_at: string | null;
+    source: string;
+    via: string;
+    created_at: string;
+  }> = [];
+
+  for (const log of allLogsSorted) {
+    if (log.event_type !== "payment_completed") continue;
+    const d = (log.details || {}) as Record<string, any>;
+    const pid = typeof d.paymentId === "string" ? d.paymentId : "";
+    if (!pid || seenPaymentIds.has(pid)) continue;
+    seenPaymentIds.add(pid);
+    const curr = d.currency === "USD" ? "USD" : "INR";
+    const amt = typeof d.amountMinor === "number" ? d.amountMinor : 0;
+    payments.push({
+      payment_id: pid,
+      order_id: typeof d.orderId === "string" ? d.orderId : "—",
+      user_id: log.user_id || null,
+      ig_username: log.ig_username || null,
+      plan_tier: typeof d.planId === "string" ? d.planId : "1m",
+      plan_label: typeof d.planLabel === "string" ? d.planLabel : String(d.planId || "Pro"),
+      currency: curr,
+      amount_minor: amt,
+      display_price:
+        typeof d.displayPrice === "string"
+          ? d.displayPrice
+          : formatMinorAmount(amt, curr),
+      expires_at: typeof d.expiresAt === "string" ? d.expiresAt : null,
+      source: log.source || "web",
+      via: typeof d.via === "string" ? d.via : "checkout_verify",
+      created_at: log.created_at,
+    });
+  }
+
+  let inrMinor = 0;
+  let usdMinor = 0;
+  for (const p of payments) {
+    if (p.currency === "USD") usdMinor += p.amount_minor;
+    else inrMinor += p.amount_minor;
+  }
+
+  let logs = [...allLogsSorted];
 
   const totalLogsCount = logs.length;
   const dayAgo = Date.now() - 24 * 60 * 60 * 1000;
@@ -149,6 +207,9 @@ export async function GET(req: NextRequest) {
     totalSnapshots: snapshots.length,
     activeLicenses: licenses.filter((l) => l.active).length,
     eventsLast24h,
+    totalPayments: payments.length,
+    revenueInr: formatMinorAmount(inrMinor, "INR"),
+    revenueUsd: formatMinorAmount(usdMinor, "USD"),
   };
 
   return noStoreJson({
@@ -161,18 +222,28 @@ export async function GET(req: NextRequest) {
         supabaseUrl: hasSupabaseUrl,
         supabaseServiceKey: hasServiceKey,
         adminSecret: hasAdminSecret,
+        razorpayConfigured: razorpay.configured,
+        razorpayMode: razorpay.mode,
+        razorpayWebhook: razorpay.webhookConfigured,
+      },
+      razorpay: {
+        configured: razorpay.configured,
+        mode: razorpay.mode,
+        webhookConfigured: razorpay.webhookConfigured,
       },
       tables: {
         app_users: users.length,
         snapshots: snapshots.length,
         activity_logs: totalLogsCount,
         pro_licenses: licenses.length,
+        payments: payments.length,
       },
     },
     summary,
     users,
     logs: logs.slice(0, 300),
     licenses,
+    payments,
     snapshots: snapshots.slice(0, 120),
   });
 }

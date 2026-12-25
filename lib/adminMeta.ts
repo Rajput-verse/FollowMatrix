@@ -45,7 +45,7 @@ export function formatFullDate(iso: string | null | undefined): string {
 export type ApiEndpointDoc = {
   method: string;
   path: string;
-  auth: "Public" | "CORS + Rate-Limited" | "Admin Cookie";
+  auth: "Public" | "CORS + Rate-Limited" | "Admin Cookie" | "HMAC Signed";
   purpose: string;
 };
 
@@ -54,7 +54,31 @@ export const BACKEND_API_CATALOG: ApiEndpointDoc[] = [
     method: "GET",
     path: "/api/health",
     auth: "Public",
-    purpose: "Live Supabase connectivity, latency (ms), table row counts & env status.",
+    purpose: "Live Supabase connectivity, latency (ms), table row counts, env & Razorpay status.",
+  },
+  {
+    method: "GET",
+    path: "/api/pricing",
+    auth: "CORS + Rate-Limited",
+    purpose: "Geo-detected INR (India) / USD (International) Pro pricing & Razorpay public key.",
+  },
+  {
+    method: "POST",
+    path: "/api/payments/create-order",
+    auth: "CORS + Rate-Limited",
+    purpose: "Creates a server-priced Razorpay order (INR paise or USD cents) bound to an IG handle.",
+  },
+  {
+    method: "POST",
+    path: "/api/payments/verify",
+    auth: "HMAC Signed",
+    purpose: "Verifies Razorpay HMAC-SHA256 payment signature & immediately unlocks Pro in Supabase.",
+  },
+  {
+    method: "POST",
+    path: "/api/payments/webhook",
+    auth: "HMAC Signed",
+    purpose: "Handles Razorpay payment.captured / order.paid webhooks for guaranteed Pro unlock.",
   },
   {
     method: "POST",
@@ -66,7 +90,7 @@ export const BACKEND_API_CATALOG: ApiEndpointDoc[] = [
     method: "POST",
     path: "/api/plan/status",
     auth: "CORS + Rate-Limited",
-    purpose: "Syncs each Instagram account's live Free/Pro plan from Supabase — zero user-facing keys.",
+    purpose: "Syncs each Instagram account's live Free/Pro plan & expiry from Supabase.",
   },
   {
     method: "POST",
@@ -78,19 +102,19 @@ export const BACKEND_API_CATALOG: ApiEndpointDoc[] = [
     method: "GET · POST · DELETE",
     path: "/api/admin/auth",
     auth: "Admin Cookie",
-    purpose: "Timing-safe ADMIN_SECRET verification, signed 7-day HttpOnly session & logout.",
+    purpose: "Timing-safe Co-Founder verification (Krish & Bhumika), 7-day HttpOnly session & logout.",
   },
   {
     method: "GET",
     path: "/api/admin/overview",
     auth: "Admin Cookie",
-    purpose: "Unified admin feed: KPIs, users, snapshots, activity logs, Pro keys & health.",
+    purpose: "Unified admin feed: KPIs, users, snapshots, payments/revenue, Pro keys, logs & health.",
   },
   {
     method: "GET · POST · PATCH · DELETE",
     path: "/api/admin/licenses",
     auth: "Admin Cookie",
-    purpose: "Full CRUD for Pro license keys: generate, revoke/activate, edit & delete.",
+    purpose: "Full CRUD for private Pro license keys: generate, revoke/activate, edit & delete.",
   },
   {
     method: "PATCH · DELETE",

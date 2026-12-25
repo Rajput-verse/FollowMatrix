@@ -18,6 +18,25 @@ type Summary = {
   totalSnapshots: number;
   activeLicenses: number;
   eventsLast24h: number;
+  totalPayments?: number;
+  revenueInr?: string;
+  revenueUsd?: string;
+};
+
+type PaymentRow = {
+  payment_id: string;
+  order_id: string;
+  user_id: string | null;
+  ig_username: string | null;
+  plan_tier: string;
+  plan_label: string;
+  currency: "INR" | "USD";
+  amount_minor: number;
+  display_price: string;
+  expires_at: string | null;
+  source: string;
+  via: string;
+  created_at: string;
 };
 
 type HealthInfo = {
@@ -28,12 +47,21 @@ type HealthInfo = {
     supabaseUrl: boolean;
     supabaseServiceKey: boolean;
     adminSecret: boolean;
+    razorpayConfigured?: boolean;
+    razorpayMode?: string;
+    razorpayWebhook?: boolean;
+  };
+  razorpay?: {
+    configured: boolean;
+    mode: "live" | "test" | "unconfigured";
+    webhookConfigured: boolean;
   };
   tables: {
     app_users: number;
     snapshots: number;
     activity_logs: number;
     pro_licenses: number;
+    payments?: number;
   };
 };
 
@@ -102,6 +130,7 @@ type OverviewData = {
   users: AppUserRow[];
   logs: ActivityLogRow[];
   licenses: LicenseRow[];
+  payments?: PaymentRow[];
   snapshots: SnapshotMetaRow[];
 };
 
@@ -141,7 +170,7 @@ export default function AdminConsolePage() {
   const [loadingData, setLoadingData] = useState(false);
   const [autoRefresh, setAutoRefresh] = useState(true);
   const [tab, setTab] = useState<
-    "users" | "snapshots" | "licenses" | "logs" | "backend"
+    "users" | "snapshots" | "payments" | "licenses" | "logs" | "backend"
   >("users");
   const [search, setSearch] = useState("");
   const [planFilter, setPlanFilter] = useState<"all" | "pro" | "free">("all");
@@ -504,6 +533,19 @@ export default function AdminConsolePage() {
     );
   }, [data, search]);
 
+  const filteredPayments = useMemo(() => {
+    const list = data?.payments || [];
+    const q = search.trim().toLowerCase();
+    if (!q) return list;
+    return list.filter(
+      (p) =>
+        (p.ig_username || "").toLowerCase().includes(q) ||
+        p.payment_id.toLowerCase().includes(q) ||
+        p.order_id.toLowerCase().includes(q) ||
+        p.currency.toLowerCase().includes(q)
+    );
+  }, [data, search]);
+
   const hasDemoRows = useMemo(
     () =>
       (data?.users || []).some(
@@ -751,12 +793,12 @@ export default function AdminConsolePage() {
           <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 gap-3 mb-6">
             <Kpi label="Total Users" value={s.totalUsers} />
             <Kpi label="Pro Users" value={s.proUsers} tone="amber" />
-            <Kpi label="Free Users" value={s.freeUsers} />
             <Kpi label="Total Scans" value={s.totalScans} tone="blue" />
-            <Kpi label="PDF Exports" value={s.totalPdfs} tone="purple" />
             <Kpi label="Snapshots" value={s.totalSnapshots} tone="green" />
-            <Kpi label="Active Keys" value={s.activeLicenses} tone="amber" />
-            <Kpi label="Events (24h)" value={s.eventsLast24h} tone="green" />
+            <Kpi label="PDF Exports" value={s.totalPdfs} tone="purple" />
+            <Kpi label="Payments" value={s.totalPayments ?? 0} tone="amber" />
+            <Kpi label="INR Revenue" value={s.revenueInr || "₹0"} tone="green" />
+            <Kpi label="USD Revenue" value={s.revenueUsd || "$0"} tone="blue" />
           </div>
         )}
 
@@ -767,9 +809,10 @@ export default function AdminConsolePage() {
               [
                 { id: "users", label: `Users (${data?.users.length ?? 0})` },
                 { id: "snapshots", label: `Snapshots (${data?.snapshots.length ?? 0})` },
+                { id: "payments", label: `Payments (${data?.payments?.length ?? 0})` },
                 { id: "licenses", label: `Pro Keys (${data?.licenses.length ?? 0})` },
                 { id: "logs", label: `Activity Logs (${data?.logs.length ?? 0})` },
-                { id: "backend", label: "Backend & APIs (8)" },
+                { id: "backend", label: `Backend & APIs (${BACKEND_API_CATALOG.length})` },
               ] as const
             ).map((t) => (
               <button
@@ -817,6 +860,8 @@ export default function AdminConsolePage() {
                     <option value="backfill_snapshot">backfill_snapshot</option>
                     <option value="pdf_downloaded">pdf_downloaded</option>
                     <option value="pro_activated">pro_activated</option>
+                    <option value="payment_initiated">payment_initiated</option>
+                    <option value="payment_completed">payment_completed</option>
                     <option value="plan_switched">plan_switched</option>
                     <option value="sync_failed">sync_failed</option>
                     <option value="demo_scan">demo_scan</option>
@@ -1023,6 +1068,101 @@ export default function AdminConsolePage() {
                 )}
               </tbody>
             </table>
+          </div>
+        )}
+
+        {/* Tab 2.5: Razorpay Payments & Revenue */}
+        {tab === "payments" && (
+          <div className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              <div className="rounded-2xl border border-emerald-400/25 bg-[#090c1e] p-4">
+                <div className="text-[10px] uppercase tracking-wider text-emerald-300 font-bold">
+                  India Revenue (INR)
+                </div>
+                <div className="text-2xl font-black text-white mt-1">
+                  {s?.revenueInr || "₹0"}
+                </div>
+                <div className="text-[11px] text-gray-400 mt-0.5">
+                  ₹9 / ₹29 / ₹79 / ₹149 passes
+                </div>
+              </div>
+              <div className="rounded-2xl border border-sky-400/25 bg-[#090c1e] p-4">
+                <div className="text-[10px] uppercase tracking-wider text-sky-300 font-bold">
+                  International Revenue (USD)
+                </div>
+                <div className="text-2xl font-black text-white mt-1">
+                  {s?.revenueUsd || "$0"}
+                </div>
+                <div className="text-[11px] text-gray-400 mt-0.5">
+                  $0.50 / $2 / $5 / $10 passes
+                </div>
+              </div>
+              <div className="rounded-2xl border border-purple-400/25 bg-[#090c1e] p-4">
+                <div className="text-[10px] uppercase tracking-wider text-purple-300 font-bold">
+                  Razorpay Gateway
+                </div>
+                <div className="text-lg font-extrabold mt-1">
+                  {h?.razorpay?.configured
+                    ? h.razorpay.mode === "live"
+                      ? "LIVE · Accepting Payments"
+                      : "TEST MODE · Active"
+                    : "Keys Pending Setup"}
+                </div>
+                <div className="text-[11px] text-gray-400 mt-0.5">
+                  Webhook: {h?.razorpay?.webhookConfigured ? "Configured ✓" : "Optional / Not Set"}
+                </div>
+              </div>
+            </div>
+
+            <div className="rounded-2xl border border-white/10 bg-[#090c1e] overflow-x-auto">
+              <table className="w-full text-left text-xs">
+                <thead className="bg-white/[0.04] text-gray-300 border-b border-white/10">
+                  <tr>
+                    <th className="p-3">Paid At</th>
+                    <th className="p-3">Instagram Account</th>
+                    <th className="p-3">Pass</th>
+                    <th className="p-3">Amount</th>
+                    <th className="p-3">Razorpay Payment ID</th>
+                    <th className="p-3">Valid Until</th>
+                    <th className="p-3">Verified Via</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-white/5">
+                  {filteredPayments.map((p) => (
+                    <tr key={p.payment_id} className="hover:bg-white/[0.025]">
+                      <td className="p-3 text-gray-400 whitespace-nowrap">
+                        {formatFullDateTime(p.created_at)}
+                      </td>
+                      <td className="p-3 font-semibold text-white">
+                        {p.ig_username ? `@${p.ig_username}` : "—"}
+                      </td>
+                      <td className="p-3">{p.plan_label}</td>
+                      <td className="p-3 font-mono font-bold text-emerald-300">
+                        {p.display_price} ({p.currency})
+                      </td>
+                      <td className="p-3 font-mono text-[11px] text-amber-300">
+                        {p.payment_id}
+                      </td>
+                      <td className="p-3 text-gray-300 whitespace-nowrap">
+                        {p.expires_at ? formatFullDate(p.expires_at) : "—"}
+                      </td>
+                      <td className="p-3">
+                        <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-purple-500/20 text-purple-200">
+                          {p.via}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                  {filteredPayments.length === 0 && (
+                    <tr>
+                      <td colSpan={7} className="p-8 text-center text-gray-500">
+                        No Razorpay payments recorded yet. Verified INR &amp; USD payments will appear here automatically.
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -1314,7 +1454,14 @@ export default function AdminConsolePage() {
                     ok={Boolean(h?.env.supabaseServiceKey)}
                   />
                   <EnvRow label="ADMIN_SECRET" ok={Boolean(h?.env.adminSecret)} />
-                  <EnvRow label="Supabase Row Level Security" ok={Boolean(h?.connected)} />
+                  <EnvRow
+                    label={`RAZORPAY (${(h?.razorpay?.mode || "unconfigured").toUpperCase()})`}
+                    ok={Boolean(h?.razorpay?.configured)}
+                  />
+                  <EnvRow
+                    label="RAZORPAY_WEBHOOK_SECRET"
+                    ok={Boolean(h?.razorpay?.webhookConfigured)}
+                  />
                 </div>
               </div>
 
@@ -1337,7 +1484,7 @@ export default function AdminConsolePage() {
               <div className="p-4 border-b border-white/10 flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-white">
-                    Complete Backend API Directory (8 Active Routes)
+                    Complete Backend API Directory ({BACKEND_API_CATALOG.length} Active Routes)
                   </h2>
                   <p className="text-[11px] text-gray-400 mt-0.5">
                     Zero legacy clutter — every endpoint has one clear responsibility.
@@ -1369,7 +1516,9 @@ export default function AdminConsolePage() {
                               ? "bg-amber-500/20 text-amber-300"
                               : api.auth === "Public"
                                 ? "bg-emerald-500/20 text-emerald-300"
-                                : "bg-sky-500/20 text-sky-300"
+                                : api.auth === "HMAC Signed"
+                                  ? "bg-purple-500/20 text-purple-200"
+                                  : "bg-sky-500/20 text-sky-300"
                           }`}
                         >
                           {api.auth}
@@ -1621,7 +1770,7 @@ function Kpi({
   tone,
 }: {
   label: string;
-  value: number;
+  value: number | string;
   tone?: "amber" | "blue" | "purple" | "green";
 }) {
   const color =

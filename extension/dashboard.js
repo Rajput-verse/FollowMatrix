@@ -73,21 +73,69 @@ const closeModalBtn = document.getElementById("closeModalBtn");
 const payNowBtn = document.getElementById("payNowBtn");
 const refreshProBtn = document.getElementById("refreshProBtn");
 const planOptButtons = Array.from(document.querySelectorAll(".plan-opt"));
+const currButtons = Array.from(document.querySelectorAll(".curr-btn"));
 
-const PRO_PLAN_META = {
-  "1w": { label: "1 Week", price: "₹9" },
-  "1m": { label: "1 Month", price: "₹29" },
-  "3m": { label: "3 Months", price: "₹79" },
-  "6m": { label: "6 Months", price: "₹149" },
+const PRO_PLAN_PRICES = {
+  INR: {
+    "1w": { label: "1 Week", price: "₹9" },
+    "1m": { label: "1 Month", price: "₹29" },
+    "3m": { label: "3 Months", price: "₹79" },
+    "6m": { label: "6 Months", price: "₹149" },
+  },
+  USD: {
+    "1w": { label: "1 Week", price: "$0.50" },
+    "1m": { label: "1 Month", price: "$2" },
+    "3m": { label: "3 Months", price: "$5" },
+    "6m": { label: "6 Months", price: "$10" },
+  },
 };
-let selectedPlanTier = "1m";
 
-function updatePayButtonLabel() {
-  const meta = PRO_PLAN_META[selectedPlanTier] || PRO_PLAN_META["1m"];
-  if (payNowBtn) {
-    payNowBtn.textContent = `Pay ${meta.price} & Unlock Pro →`;
+function detectLocalCurrency() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+    if (tz === "Asia/Kolkata" || tz === "Asia/Calcutta") return "INR";
+    const langs = navigator.languages || [navigator.language || ""];
+    if (langs.some((l) => /(-IN|^hi\b)/i.test(l))) return "INR";
+    return tz ? "USD" : "INR";
+  } catch {
+    return "INR";
   }
 }
+
+let activeCurrency = detectLocalCurrency();
+let selectedPlanTier = "1m";
+
+function applyPricingCurrencyUI() {
+  const table = PRO_PLAN_PRICES[activeCurrency] || PRO_PLAN_PRICES.INR;
+  currButtons.forEach((b) => b.classList.toggle("active", b.dataset.curr === activeCurrency));
+  document.querySelectorAll("[data-price-tier]").forEach((el) => {
+    const tier = el.getAttribute("data-price-tier");
+    if (tier && table[tier]) el.textContent = table[tier].price;
+  });
+  if (upgradeBtn) {
+    upgradeBtn.textContent = `Go Pro ${table["1w"].price}+`;
+  }
+  if (teaserUpgradeBtn) {
+    teaserUpgradeBtn.textContent = `Unlock Pro (Starts ${table["1w"].price})`;
+  }
+  updatePayButtonLabel();
+}
+
+function updatePayButtonLabel() {
+  const table = PRO_PLAN_PRICES[activeCurrency] || PRO_PLAN_PRICES.INR;
+  const meta = table[selectedPlanTier] || table["1m"];
+  if (payNowBtn) {
+    payNowBtn.textContent = `Pay ${meta.price} with Razorpay →`;
+  }
+}
+
+currButtons.forEach((btn) => {
+  btn.addEventListener("click", () => {
+    const next = btn.dataset.curr === "USD" ? "USD" : "INR";
+    activeCurrency = next;
+    applyPricingCurrencyUI();
+  });
+});
 
 planOptButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -97,6 +145,17 @@ planOptButtons.forEach((btn) => {
     updatePayButtonLabel();
   });
 });
+
+applyPricingCurrencyUI();
+if (chrome?.runtime?.sendMessage) {
+  chrome.runtime.sendMessage({ type: "GET_PRICING" }, (res) => {
+    if (chrome.runtime.lastError) return;
+    if (res?.ok && (res.currency === "INR" || res.currency === "USD")) {
+      activeCurrency = res.currency;
+      applyPricingCurrencyUI();
+    }
+  });
+}
 
 const USER_META_KEY = "followmatrix_user_meta";
 
@@ -1168,12 +1227,22 @@ document.addEventListener("keydown", (e) => {
 });
 
 payNowBtn.addEventListener("click", () => {
-  const meta = PRO_PLAN_META[selectedPlanTier] || PRO_PLAN_META["1m"];
+  const table = PRO_PLAN_PRICES[activeCurrency] || PRO_PLAN_PRICES.INR;
+  const meta = table[selectedPlanTier] || table["1m"];
   const profile = getActiveProfile();
   const base = (appState?.backendUrl || "https://follomatrix.vercel.app").replace(/\/+$/, "");
-  const params = new URLSearchParams({ plan: selectedPlanTier });
-  if (profile?.username) params.set("account", profile.username);
-  const checkoutUrl = `${base}/?${params.toString()}#pro`;
+  const params = new URLSearchParams({
+    plan: selectedPlanTier,
+    currency: activeCurrency,
+    source: "extension",
+  });
+  if (profile?.username && !/^ig_\d+$/i.test(profile.username)) {
+    params.set("ig", profile.username);
+  }
+  if (profile?.userId && profile.userId !== "default") {
+    params.set("uid", profile.userId);
+  }
+  const checkoutUrl = `${base}/checkout?${params.toString()}`;
 
   if (chrome?.tabs?.create) {
     chrome.tabs.create({ url: checkoutUrl });
@@ -1182,9 +1251,23 @@ payNowBtn.addEventListener("click", () => {
   }
 
   setPayStatus(
-    `Checkout opened for ${meta.label} (${meta.price}). Once payment completes, click "Already Paid? Refresh Status" to unlock Pro immediately.`,
+    `Razorpay checkout opened for ${meta.label} (${meta.price}). Once paid, Pro unlocks automatically when you return (or tap Refresh Status).`,
     "info"
   );
+});
+
+// Auto-refresh Pro status when user returns to extension after completing Razorpay payment
+window.addEventListener("focus", () => {
+  if (!proModal.classList.contains("open") || !chrome?.runtime?.sendMessage) return;
+  chrome.runtime.sendMessage({ type: "CHECK_PRO_STATUS" }, (res) => {
+    if (chrome.runtime.lastError || !res?.ok) return;
+    if (res.state) appState = res.state;
+    if (res.isPro) {
+      proModal.classList.remove("open");
+      renderAll();
+      showStatus("Pro plan unlocked via Razorpay!");
+    }
+  });
 });
 
 refreshProBtn.addEventListener("click", () => {
