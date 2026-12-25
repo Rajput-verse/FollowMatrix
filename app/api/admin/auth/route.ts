@@ -1,4 +1,4 @@
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { checkRateLimit } from "@/lib/rateLimit";
 import {
   attachAdminCookie,
@@ -7,31 +7,29 @@ import {
   isValidAdminSecret,
   verifyAdminCookie,
 } from "@/lib/security";
+import { noStoreJson } from "@/lib/apiHelpers";
 
 export const dynamic = "force-dynamic";
 
 export async function GET(req: NextRequest) {
   const configured = Boolean(process.env.ADMIN_SECRET?.trim());
   const authenticated = configured && verifyAdminCookie(req);
-  return NextResponse.json(
-    { configured, authenticated },
-    { headers: { "Cache-Control": "no-store" } }
-  );
+  return noStoreJson({ configured, authenticated });
 }
 
 export async function POST(req: NextRequest) {
   if (!process.env.ADMIN_SECRET?.trim()) {
-    return NextResponse.json(
+    return noStoreJson(
       { error: "ADMIN_SECRET is not configured on the server." },
-      { status: 500 }
+      500
     );
   }
 
   const rl = checkRateLimit(`admin_login:${getClientIpHash(req)}`, 10, 300_000);
   if (!rl.allowed) {
-    return NextResponse.json(
+    return noStoreJson(
       { error: `Too many login attempts. Retry in ${rl.retryAfterSec}s.` },
-      { status: 429 }
+      429
     );
   }
 
@@ -39,14 +37,12 @@ export async function POST(req: NextRequest) {
   const secret = typeof body?.secret === "string" ? body.secret.trim() : "";
 
   if (!isValidAdminSecret(secret)) {
-    return NextResponse.json({ error: "Invalid admin passphrase." }, { status: 401 });
+    return noStoreJson({ error: "Invalid admin passphrase." }, 401);
   }
 
-  const res = NextResponse.json({ ok: true });
-  return attachAdminCookie(res);
+  return attachAdminCookie(noStoreJson({ ok: true }));
 }
 
 export async function DELETE() {
-  const res = NextResponse.json({ ok: true });
-  return clearAdminCookie(res);
+  return clearAdminCookie(noStoreJson({ ok: true }));
 }

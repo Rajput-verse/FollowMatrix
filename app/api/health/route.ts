@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
-import { supabaseServer } from "@/lib/supabaseServer";
+import { getSupabaseServer, isSupabaseConfigured } from "@/lib/supabaseServer";
+import { noStoreJson } from "@/lib/apiHelpers";
 
 export const dynamic = "force-dynamic";
 
@@ -10,28 +10,49 @@ export async function GET() {
 
   let dbConnected = false;
   let dbError: string | null = null;
+  let latencyMs: number | null = null;
+  const tables = {
+    app_users: 0,
+    snapshots: 0,
+    activity_logs: 0,
+    pro_licenses: 0,
+  };
 
-  if (hasSupabaseUrl && hasServiceKey) {
+  const supabase = getSupabaseServer();
+  if (supabase && isSupabaseConfigured()) {
+    const start = Date.now();
     try {
-      const { error } = await supabaseServer
-        .from("pro_licenses")
-        .select("key_code", { count: "exact", head: true });
-      if (!error) {
+      const [uRes, sRes, lRes, kRes] = await Promise.all([
+        supabase.from("app_users").select("id", { count: "exact", head: true }),
+        supabase.from("snapshots").select("id", { count: "exact", head: true }),
+        supabase.from("activity_logs").select("id", { count: "exact", head: true }),
+        supabase.from("pro_licenses").select("key_code", { count: "exact", head: true }),
+      ]);
+      latencyMs = Date.now() - start;
+
+      const firstErr = uRes.error || sRes.error || lRes.error || kRes.error;
+      if (!firstErr) {
         dbConnected = true;
+        tables.app_users = uRes.count ?? 0;
+        tables.snapshots = sRes.count ?? 0;
+        tables.activity_logs = lRes.count ?? 0;
+        tables.pro_licenses = kRes.count ?? 0;
       } else {
-        dbError = error.message;
+        dbError = firstErr.message;
       }
     } catch (err) {
+      latencyMs = Date.now() - start;
       dbError = err instanceof Error ? err.message : "Database check failed";
     }
   }
 
   const ok = hasSupabaseUrl && hasServiceKey && hasAdminSecret && dbConnected;
 
-  return NextResponse.json(
+  return noStoreJson(
     {
       ok,
       status: ok ? "healthy" : "degraded",
+      storageMode: dbConnected ? "Supabase Cloud" : "Local Fallback",
       env: {
         supabaseUrl: hasSupabaseUrl,
         supabaseServiceKey: hasServiceKey,
@@ -39,10 +60,12 @@ export async function GET() {
       },
       database: {
         connected: dbConnected,
+        latencyMs,
         error: dbError,
+        tables,
       },
       timestamp: new Date().toISOString(),
     },
-    { status: ok ? 200 : 503, headers: { "Cache-Control": "no-store" } }
+    ok ? 200 : 503
   );
 }

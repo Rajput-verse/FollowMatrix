@@ -1,10 +1,10 @@
 import { randomUUID } from "crypto";
-import { NextRequest, NextResponse } from "next/server";
+import { NextRequest } from "next/server";
 import { attachUserCookie, getUserIdFromCookie } from "@/lib/userSession";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { deriveExtensionUserId, getClientIpHash, isUuid } from "@/lib/security";
 import { ActivityEventType, recordUserActivity } from "@/lib/telemetryServer";
-import type { IgUser } from "@/lib/followStats";
+import { corsJson, corsOptions, sanitizeCompactUsers } from "@/lib/apiHelpers";
 
 const ALLOWED_EVENTS = new Set<ActivityEventType>([
   "sync_completed",
@@ -16,52 +16,20 @@ const ALLOWED_EVENTS = new Set<ActivityEventType>([
   "backfill_snapshot",
 ]);
 
-const CORS_HEADERS = {
-  "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type",
-};
-
-function sanitizeCompactUsers(raw: unknown): IgUser[] {
-  if (!Array.isArray(raw)) return [];
-  const out: IgUser[] = [];
-  for (const item of raw.slice(0, 15000)) {
-    if (item && typeof item.username === "string" && item.username.trim()) {
-      out.push({
-        username: item.username.trim().slice(0, 64),
-        pk:
-          item.pk !== undefined && item.pk !== null && String(item.pk).trim()
-            ? String(item.pk).trim().slice(0, 40)
-            : undefined,
-        full_name:
-          typeof item.full_name === "string" ? item.full_name.slice(0, 80) : "",
-        is_verified: Boolean(item.is_verified),
-      });
-    }
-  }
-  return out;
-}
-
 export async function OPTIONS() {
-  return new NextResponse(null, { status: 204, headers: CORS_HEADERS });
+  return corsOptions();
 }
 
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`track:${getClientIpHash(req)}`, 80, 60_000);
   if (!rl.allowed) {
-    return NextResponse.json(
-      { error: "Rate limit exceeded" },
-      { status: 429, headers: CORS_HEADERS }
-    );
+    return corsJson({ error: `Rate limit exceeded. Retry in ${rl.retryAfterSec}s.` }, 429);
   }
 
   const body = await req.json().catch(() => null);
   const eventType = body?.eventType as ActivityEventType;
   if (!eventType || !ALLOWED_EVENTS.has(eventType)) {
-    return NextResponse.json(
-      { error: "Invalid eventType" },
-      { status: 400, headers: CORS_HEADERS }
-    );
+    return corsJson({ error: "Invalid eventType" }, 400);
   }
 
   const source = body?.source === "extension" ? "extension" : "web";
@@ -103,6 +71,7 @@ export async function POST(req: NextRequest) {
     body?.snapshotData && typeof body.snapshotData === "object"
       ? body.snapshotData
       : null;
+
   const snapshotData = rawSnap
     ? {
         id: typeof rawSnap.id === "string" ? rawSnap.id.slice(0, 64) : undefined,
@@ -132,9 +101,6 @@ export async function POST(req: NextRequest) {
     snapshotData,
   });
 
-  const res = NextResponse.json(
-    { ok: true, userId: finalUserId },
-    { headers: CORS_HEADERS }
-  );
+  const res = corsJson({ ok: true, userId: finalUserId });
   return shouldAttachCookie ? attachUserCookie(res, finalUserId) : res;
 }

@@ -262,3 +262,38 @@ export function clearDemoAuditData(dbPath = DB_PATH): void {
   );
   writeLocalAuditDb(db, dbPath);
 }
+
+export function deleteLocalLicense(keyCode: string, dbPath = DB_PATH): boolean {
+  const db = readLocalAuditDb(dbPath);
+  const clean = keyCode.trim().toUpperCase();
+  if (!db.licenses[clean]) return false;
+  delete db.licenses[clean];
+  writeLocalAuditDb(db, dbPath);
+  return true;
+}
+
+export function deleteLocalUser(userId: string, dbPath = DB_PATH): boolean {
+  const db = readLocalAuditDb(dbPath);
+  const existed = Boolean(db.users[userId]);
+  delete db.users[userId];
+  db.snapshots = db.snapshots.filter((s) => s.user_id !== userId);
+  db.logs = db.logs.filter((l) => l.user_id !== userId);
+  writeLocalAuditDb(db, dbPath);
+  return existed;
+}
+
+export function deleteLocalSnapshot(snapshotId: string, dbPath = DB_PATH): boolean {
+  const db = readLocalAuditDb(dbPath);
+  const before = db.snapshots.length;
+  db.snapshots = db.snapshots.filter((s) => s.id !== snapshotId);
+  writeLocalAuditDb(db, dbPath);
+  return db.snapshots.length < before;
+}
+
+export function clearLocalLogs(dbPath = DB_PATH): number {
+  const db = readLocalAuditDb(dbPath);
+  const removed = db.logs.length;
+  db.logs = [];
+  writeLocalAuditDb(db, dbPath);
+  return removed;
+}

@@ -4,7 +4,17 @@ import path from "path";
 import { describe, expect, it } from "vitest";
 import { checkRateLimit } from "./rateLimit";
 import { deriveExtensionUserId, isUuid, sha256Hex } from "./security";
-import { readLocalAuditDb, recordLocalActivity } from "./localAuditStore";
+import {
+  clearLocalLogs,
+  deleteLocalLicense,
+  deleteLocalSnapshot,
+  deleteLocalUser,
+  readLocalAuditDb,
+  recordLocalActivity,
+  writeLocalAuditDb,
+} from "./localAuditStore";
+import { BACKEND_API_CATALOG, formatFullDate, formatFullDateTime } from "./adminMeta";
+import { sanitizeCompactUsers } from "./apiHelpers";
 
 describe("security and rateLimit helpers", () => {
   it("derives deterministic valid UUIDs for extension user IDs", () => {
@@ -58,6 +68,47 @@ describe("security and rateLimit helpers", () => {
     expect(db.users[uid].total_scans).toBe(1);
     expect(db.snapshots[0].not_following_back[0].username).toBe("celeb_a");
     expect(db.logs[0].event_type).toBe("sync_completed");
+
+    // Verify full local CRUD helpers
+    db.licenses["FM-PRO-TEST01"] = {
+      key_code: "FM-PRO-TEST01",
+      plan_tier: "1m",
+      max_uses: 5,
+      used_count: 0,
+      active: true,
+      expires_at: null,
+      notes: "Test buyer",
+      created_at: new Date().toISOString(),
+    };
+    writeLocalAuditDb(db, tmpFile);
+    expect(deleteLocalLicense("FM-PRO-TEST01", tmpFile)).toBe(true);
+    expect(readLocalAuditDb(tmpFile).licenses["FM-PRO-TEST01"]).toBeUndefined();
+
+    expect(deleteLocalSnapshot("snap-1", tmpFile)).toBe(true);
+    expect(readLocalAuditDb(tmpFile).snapshots).toHaveLength(0);
+
+    expect(clearLocalLogs(tmpFile)).toBe(1);
+    expect(readLocalAuditDb(tmpFile).logs).toHaveLength(0);
+
+    expect(deleteLocalUser(uid, tmpFile)).toBe(true);
+    expect(readLocalAuditDb(tmpFile).users[uid]).toBeUndefined();
+
     fs.unlinkSync(tmpFile);
+  });
+
+  it("formats dates cleanly and sanitizes compact user payloads", () => {
+    expect(formatFullDate("2026-12-25T10:30:00.000Z")).toContain("December 2026");
+    expect(formatFullDate("invalid-date")).toBe("—");
+    expect(formatFullDateTime("2026-12-25T10:30:00.000Z")).toContain("December 2026");
+    expect(BACKEND_API_CATALOG).toHaveLength(7);
+
+    const sanitized = sanitizeCompactUsers([
+      { username: "  virat.kohli ", pk: 12345, full_name: "Virat", is_verified: true },
+      { username: "" },
+      null,
+    ]);
+    expect(sanitized).toEqual([
+      { username: "virat.kohli", pk: "12345", full_name: "Virat", is_verified: true },
+    ]);
   });
 });
