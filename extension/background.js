@@ -9,11 +9,12 @@ const STATE_KEY = "followmatrix_state";
 const LEGACY_SNAPSHOT_KEY = "followmatrix_snapshot";
 const FREE_MONTHLY_SCAN_LIMIT = 5;
 const MAX_PRO_HISTORY = 20;
-const DEFAULT_BACKEND_URL = "https://follomatrix.vercel.app";
+const DEFAULT_BACKEND_URL = "https://followmatrix.vercel.app";
 const FALLBACK_BACKEND_URLS = [
+  "https://follomatrix.vercel.app",
+  "https://follow-matrix.vercel.app",
   "http://127.0.0.1:3000",
   "http://localhost:3000",
-  "https://follow-matrix.vercel.app",
 ];
 
 // Salted SHA-256 hashes of permanent Owner VIP accounts (zero keys, zero plaintext handles)

@@ -14,8 +14,9 @@
     "https://i.instagram.com/*",
     "http://localhost:3000/*",
     "http://127.0.0.1:3000/*",
-    "https://www.follomatrix.com/*",
-    "https://follomatrix.com/*",
+    "https://www.followmatrix.com/*",
+    "https://followmatrix.com/*",
+    "https://followmatrix.vercel.app/*",
     "https://*.vercel.app/*"
   ],
   "background": {

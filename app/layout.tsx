@@ -6,7 +6,9 @@ export const metadata: Metadata = {
   description:
     "Discover who doesn't follow you back, mutuals, and follow trends in a luxury Instagram Analytics Extension — 100% browser-local.",
   icons: {
-    icon: "/extension-icon.png",
+    icon: [{ url: "/extension-icon.png", type: "image/png", sizes: "128x128" }],
+    shortcut: "/extension-icon.png",
+    apple: "/extension-icon.png",
   },
 };
 

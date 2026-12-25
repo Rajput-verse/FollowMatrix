@@ -53,13 +53,21 @@ export async function POST(req: NextRequest) {
       : null;
   const source = body?.source === "extension" ? "extension" : "web";
 
+  const geoCountryHeader =
+    req.headers.get("x-vercel-ip-country") ||
+    req.headers.get("cf-ipcountry") ||
+    req.headers.get("x-country-code");
+
+  // Authoritative geo-pricing: when Vercel/Cloudflare geo header is present,
+  // India ("IN") always bills in INR and all other countries always bill in USD.
   const { country, currency } = detectCountryAndCurrency({
-    countryHeader:
-      req.headers.get("x-vercel-ip-country") ||
-      req.headers.get("cf-ipcountry") ||
-      req.headers.get("x-country-code"),
+    countryHeader: geoCountryHeader,
     acceptLanguage: req.headers.get("accept-language"),
-    overrideCurrency: typeof body?.currency === "string" ? body.currency : null,
+    overrideCurrency: geoCountryHeader
+      ? null
+      : typeof body?.currency === "string"
+        ? body.currency
+        : null,
   });
 
   const quote = getPlanQuote(planId, currency);

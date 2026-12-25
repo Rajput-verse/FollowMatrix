@@ -73,7 +73,7 @@ const closeModalBtn = document.getElementById("closeModalBtn");
 const payNowBtn = document.getElementById("payNowBtn");
 const refreshProBtn = document.getElementById("refreshProBtn");
 const planOptButtons = Array.from(document.querySelectorAll(".plan-opt"));
-const currButtons = Array.from(document.querySelectorAll(".curr-btn"));
+const regionCurrencyBadge = document.getElementById("regionCurrencyBadge");
 
 const PRO_PLAN_PRICES = {
   INR: {
@@ -107,7 +107,10 @@ let selectedPlanTier = "1m";
 
 function applyPricingCurrencyUI() {
   const table = PRO_PLAN_PRICES[activeCurrency] || PRO_PLAN_PRICES.INR;
-  currButtons.forEach((b) => b.classList.toggle("active", b.dataset.curr === activeCurrency));
+  if (regionCurrencyBadge) {
+    regionCurrencyBadge.textContent =
+      activeCurrency === "USD" ? "🌍 USD ($)" : "🇮🇳 INR (₹)";
+  }
   document.querySelectorAll("[data-price-tier]").forEach((el) => {
     const tier = el.getAttribute("data-price-tier");
     if (tier && table[tier]) el.textContent = table[tier].price;
@@ -128,14 +131,6 @@ function updatePayButtonLabel() {
     payNowBtn.textContent = `Pay ${meta.price} with Razorpay →`;
   }
 }
-
-currButtons.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    const next = btn.dataset.curr === "USD" ? "USD" : "INR";
-    activeCurrency = next;
-    applyPricingCurrencyUI();
-  });
-});
 
 planOptButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
@@ -1230,7 +1225,7 @@ payNowBtn.addEventListener("click", () => {
   const table = PRO_PLAN_PRICES[activeCurrency] || PRO_PLAN_PRICES.INR;
   const meta = table[selectedPlanTier] || table["1m"];
   const profile = getActiveProfile();
-  const base = (appState?.backendUrl || "https://follomatrix.vercel.app").replace(/\/+$/, "");
+  const base = (appState?.backendUrl || "https://followmatrix.vercel.app").replace(/\/+$/, "");
   const params = new URLSearchParams({
     plan: selectedPlanTier,
     currency: activeCurrency,

@@ -111,12 +111,58 @@ function useScrollReveal() {
   return { ref, visible };
 }
 
-export default function LandingExperience() {
+const TIER_VISUALS: Record<
+  PlanId,
+  {
+    priceGradient: string;
+    activeBorder: string;
+    activeBg: string;
+    activeGlow: string;
+    dotColor: string;
+  }
+> = {
+  "1w": {
+    priceGradient: "linear-gradient(90deg, #7dd3fc 0%, #38bdf8 50%, #a5b4fc 100%)",
+    activeBorder: "rgba(56, 189, 248, 0.85)",
+    activeBg: "linear-gradient(135deg, rgba(14,165,233,0.22), rgba(99,102,241,0.16))",
+    activeGlow: "0 0 34px rgba(56, 189, 248, 0.38)",
+    dotColor: "#38bdf8",
+  },
+  "1m": {
+    priceGradient: "linear-gradient(90deg, #fde047 0%, #fb7185 52%, #e879f9 100%)",
+    activeBorder: "rgba(251, 191, 36, 0.88)",
+    activeBg: "linear-gradient(135deg, rgba(245,158,11,0.24), rgba(244,63,94,0.18), rgba(168,85,247,0.2))",
+    activeGlow: "0 0 40px rgba(245, 158, 11, 0.42)",
+    dotColor: "#fcd34d",
+  },
+  "3m": {
+    priceGradient: "linear-gradient(90deg, #f0abfc 0%, #e879f9 50%, #c084fc 100%)",
+    activeBorder: "rgba(232, 121, 249, 0.88)",
+    activeBg: "linear-gradient(135deg, rgba(217,70,239,0.24), rgba(139,92,246,0.18))",
+    activeGlow: "0 0 36px rgba(217, 70, 239, 0.42)",
+    dotColor: "#e879f9",
+  },
+  "6m": {
+    priceGradient: "linear-gradient(90deg, #6ee7b7 0%, #34d399 48%, #67e8f9 100%)",
+    activeBorder: "rgba(52, 211, 153, 0.88)",
+    activeBg: "linear-gradient(135deg, rgba(16,185,129,0.24), rgba(6,182,212,0.18))",
+    activeGlow: "0 0 38px rgba(16, 185, 129, 0.4)",
+    dotColor: "#34d399",
+  },
+};
+
+export default function LandingExperience({
+  initialCountry = "IN",
+  initialCurrency = "INR",
+}: {
+  initialCountry?: string;
+  initialCurrency?: CurrencyCode;
+}) {
   const [splashStage, setSplashStage] = useState<"active" | "fading" | "done">("active");
   const [tilt, setTilt] = useState({ rx: 0, ry: 0 });
   const [extNotice, setExtNotice] = useState(false);
-  const [currency, setCurrency] = useState<CurrencyCode>("INR");
-  const [detectedCountry, setDetectedCountry] = useState<string>("IN");
+  const [currency, setCurrency] = useState<CurrencyCode>(initialCurrency);
+  const [detectedCountry, setDetectedCountry] = useState<string>(initialCountry);
   const [selectedTierId, setSelectedTierId] = useState<PlanId>("1m");
   const [accountQuery, setAccountQuery] = useState<string>("");
 
@@ -137,20 +183,29 @@ export default function LandingExperience() {
     if (requestedAccount) {
       setAccountQuery(requestedAccount.replace(/^@+/, ""));
     }
+    const previewCountry = params.get("country");
     const explicitCurr = normalizeCurrency(params.get("currency"));
-    setCurrency(explicitCurr || detectBrowserCurrency());
 
-    fetch("/api/pricing", { cache: "no-store" })
-      .then((r) => r.json())
-      .then((d) => {
-        if (d?.ok) {
-          if (!explicitCurr && (d.currency === "INR" || d.currency === "USD")) {
-            setCurrency(d.currency);
+    if (explicitCurr) {
+      setCurrency(explicitCurr);
+    } else if (previewCountry) {
+      const upper = previewCountry.trim().toUpperCase();
+      setDetectedCountry(upper);
+      setCurrency(upper === "IN" ? "INR" : "USD");
+    } else if (initialCountry === "IN" && detectBrowserCurrency() === "USD") {
+      // Only adjust locally if server had no geo header (e.g., localhost)
+      fetch("/api/pricing", { cache: "no-store" })
+        .then((r) => r.json())
+        .then((d) => {
+          if (d?.ok) {
+            if (d.currency === "INR" || d.currency === "USD") {
+              setCurrency(d.currency);
+            }
+            if (typeof d.country === "string") setDetectedCountry(d.country);
           }
-          if (typeof d.country === "string") setDetectedCountry(d.country);
-        }
-      })
-      .catch(() => {});
+        })
+        .catch(() => {});
+    }
 
     const t1 = setTimeout(() => setSplashStage("fading"), 1550);
     const t2 = setTimeout(() => setSplashStage("done"), 2250);
@@ -158,7 +213,7 @@ export default function LandingExperience() {
       clearTimeout(t1);
       clearTimeout(t2);
     };
-  }, []);
+  }, [initialCountry]);
 
   const checkoutHref = useMemo(() => {
     const params = new URLSearchParams({
@@ -225,11 +280,11 @@ export default function LandingExperience() {
                 animation: "fmSplashRing3 1.5s linear infinite",
               }}
             />
-            <div className="relative z-10 w-16 h-16 rounded-2xl p-[2px] bg-gradient-to-br from-purple-400 via-pink-500 to-amber-300 shadow-[0_0_45px_rgba(192,132,252,0.8)]">
+            <div className="relative z-10 w-16 h-16 rounded-2xl p-[2px] bg-gradient-to-br from-purple-400 via-pink-500 to-amber-300 shadow-[0_0_45px_rgba(192,132,252,0.85)]">
               <img
                 src="/extension-icon.png"
                 alt="FollowMatrix"
-                className="w-full h-full rounded-[14px] object-cover"
+                className="w-full h-full rounded-[14px] object-cover brightness-110 contrast-105"
               />
             </div>
           </div>
@@ -269,11 +324,11 @@ export default function LandingExperience() {
       <nav className="sticky top-0 z-40 border-b border-white/[0.08] bg-[#040612]/75 backdrop-blur-xl">
         <div className="max-w-6xl mx-auto px-5 sm:px-8 h-16 flex items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="w-8 h-8 rounded-xl p-[1.5px] bg-gradient-to-br from-purple-400 via-pink-500 to-amber-300 shadow-[0_0_20px_rgba(168,85,247,0.45)]">
+            <div className="w-9 h-9 rounded-xl p-[1.5px] bg-gradient-to-br from-purple-400 via-pink-500 to-amber-300 shadow-[0_0_24px_rgba(168,85,247,0.6)] group-hover:scale-105 transition">
               <img
                 src="/extension-icon.png"
                 alt="FollowMatrix"
-                className="w-full h-full rounded-[10px] object-cover"
+                className="w-full h-full rounded-[10px] object-cover brightness-110 contrast-105"
               />
             </div>
             <span className="font-black tracking-[0.14em] text-sm sm:text-base bg-gradient-to-r from-white via-purple-200 to-amber-200 bg-clip-text text-transparent">
@@ -433,8 +488,11 @@ export default function LandingExperience() {
                 style={{ animation: "fmPulseBeam 3s ease-in-out infinite" }}
               />
 
-              {/* Dual 3D Icons Container */}
-              <div className="relative z-10 flex items-center gap-10 sm:gap-14">
+              {/* Dual 3D Icons Container — elevated forward in Z so orbital rings stay cleanly behind */}
+              <div
+                className="relative z-20 flex items-center gap-10 sm:gap-14"
+                style={{ transform: "translateZ(68px)" }}
+              >
                 {/* 3D Glossy Instagram Icon */}
                 <div
                   className="w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] p-[3px]"
@@ -452,23 +510,27 @@ export default function LandingExperience() {
                   </div>
                 </div>
 
-                {/* 3D FollowMatrix Extension Icon Prism */}
+                {/* 3D FollowMatrix Extension Icon Prism — luminous edge-to-edge fit */}
                 <div
                   className="w-24 h-24 sm:w-28 sm:h-28 rounded-[28px] p-[3px]"
                   style={{
                     animation: "fmFloatReverse 5.2s ease-in-out infinite",
                     background:
-                      "linear-gradient(135deg, #a855f7 0%, #ec4899 50%, #fbbf24 100%)",
+                      "linear-gradient(135deg, #c084fc 0%, #ec4899 50%, #fbbf24 100%)",
                     boxShadow:
-                      "0 20px 50px rgba(168,85,247,0.55), 0 0 60px rgba(251,191,36,0.32), inset 0 2px 8px rgba(255,255,255,0.45)",
+                      "0 20px 55px rgba(192,132,252,0.65), 0 0 70px rgba(251,191,36,0.38), inset 0 2px 10px rgba(255,255,255,0.55)",
                   }}
                 >
-                  <div className="w-full h-full rounded-[25px] bg-[#090b1b] p-1.5 flex items-center justify-center overflow-hidden">
+                  <div className="w-full h-full rounded-[25px] bg-[#160b2c] relative overflow-hidden flex items-center justify-center">
                     <img
                       src="/extension-icon.png"
                       alt="FollowMatrix Chrome Extension"
-                      className="w-full h-full rounded-[20px] object-cover"
+                      className="w-full h-full object-cover scale-[1.06]"
+                      style={{
+                        filter: "brightness(1.24) contrast(1.1) saturate(1.2)",
+                      }}
                     />
+                    <div className="pointer-events-none absolute inset-0 bg-gradient-to-br from-white/25 via-transparent to-transparent" />
                   </div>
                 </div>
               </div>
@@ -598,29 +660,17 @@ export default function LandingExperience() {
                     <div className="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-gradient-to-r from-amber-500/25 via-rose-500/25 to-purple-500/25 border border-amber-300/50 text-[11px] font-extrabold uppercase tracking-[0.22em] text-amber-200 shadow-[0_0_25px_rgba(245,158,11,0.3)]">
                       ★ 02 · Pro Unlimited
                     </div>
-                    <div className="inline-flex items-center rounded-full border border-white/15 bg-black/45 p-0.5 text-[11px]">
-                      <button
-                        type="button"
-                        onClick={() => setCurrency("INR")}
-                        className={`px-2.5 py-0.5 rounded-full font-bold transition ${
-                          currency === "INR"
-                            ? "bg-amber-400/25 text-amber-200"
-                            : "text-indigo-200/60 hover:text-white"
-                        }`}
-                      >
-                        🇮🇳 INR
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => setCurrency("USD")}
-                        className={`px-2.5 py-0.5 rounded-full font-bold transition ${
-                          currency === "USD"
-                            ? "bg-sky-400/25 text-sky-200"
-                            : "text-indigo-200/60 hover:text-white"
-                        }`}
-                      >
-                        🌍 USD
-                      </button>
+                    <div
+                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-[11px] font-bold ${
+                        currency === "INR"
+                          ? "border-amber-400/45 bg-amber-500/15 text-amber-200"
+                          : "border-sky-400/45 bg-sky-500/15 text-sky-200"
+                      }`}
+                    >
+                      <span className="w-1.5 h-1.5 rounded-full bg-emerald-400" />
+                      {currency === "INR"
+                        ? "🇮🇳 India Pricing · INR (₹)"
+                        : `🌍 International Pricing · USD ($)`}
                     </div>
                   </div>
                   <h2 className="text-3xl sm:text-5xl font-black mt-3 tracking-tight">
@@ -630,8 +680,13 @@ export default function LandingExperience() {
                     </span>
                   </h2>
                   <p className="mt-2 text-xs sm:text-sm text-indigo-100/70 max-w-lg">
-                    Auto-localized for <strong>{detectedCountry === "IN" ? "India (INR)" : `${detectedCountry} (USD)`}</strong> —
-                    pay securely via Razorpay and unlock Pro directly on your Instagram account.
+                    Auto-localized for{" "}
+                    <strong>
+                      {currency === "INR"
+                        ? "India (₹ INR)"
+                        : `${detectedCountry} ($ USD)`}
+                    </strong>{" "}
+                    — pay securely via Razorpay and unlock Pro directly on your Instagram account.
                   </p>
                 </div>
 
@@ -655,39 +710,62 @@ export default function LandingExperience() {
               <div className="relative z-10 grid grid-cols-2 sm:grid-cols-4 gap-3.5 mt-8">
                 {proTiers.map((tier) => {
                   const isActive = tier.id === selectedTierId;
+                  const visual = TIER_VISUALS[tier.id];
                   return (
                     <button
                       key={tier.id}
                       type="button"
                       onClick={() => setSelectedTierId(tier.id)}
+                      style={
+                        isActive
+                          ? {
+                              borderColor: visual.activeBorder,
+                              background: visual.activeBg,
+                              boxShadow: visual.activeGlow,
+                            }
+                          : undefined
+                      }
                       className={`group relative text-left rounded-2xl p-4 sm:p-5 border transition-all duration-300 cursor-pointer ${
                         isActive
-                          ? `${tier.ring} -translate-y-1.5 scale-[1.03]`
-                          : "border-white/15 bg-black/40 hover:border-white/35 hover:-translate-y-1"
+                          ? "-translate-y-1.5 scale-[1.03]"
+                          : "border-white/15 bg-white/[0.04] hover:border-white/35 hover:bg-white/[0.07] hover:-translate-y-1"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-1">
-                        <span className="text-xs font-bold text-indigo-100/85">{tier.label}</span>
+                        <span className="text-xs font-bold text-indigo-100/95">{tier.label}</span>
                         {isActive && (
-                          <span className="w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_12px_#fcd34d]" />
+                          <span
+                            className="w-2.5 h-2.5 rounded-full"
+                            style={{
+                              backgroundColor: visual.dotColor,
+                              boxShadow: `0 0 12px ${visual.dotColor}`,
+                            }}
+                          />
                         )}
                       </div>
 
                       <div
-                        className={`text-3xl font-black mt-2 bg-gradient-to-r ${tier.accent} bg-clip-text text-transparent`}
+                        className="text-3xl sm:text-4xl font-black mt-2 tracking-tight"
+                        style={{
+                          backgroundImage: visual.priceGradient,
+                          WebkitBackgroundClip: "text",
+                          backgroundClip: "text",
+                          color: "transparent",
+                          WebkitTextFillColor: "transparent",
+                        }}
                       >
                         {tier.display}
                       </div>
 
-                      <div className="text-[11px] text-indigo-200/65 mt-1 font-medium">
+                      <div className="text-[11px] text-indigo-100/75 mt-1 font-medium">
                         {tier.perDay}
                       </div>
 
                       <div
                         className={`inline-block mt-2.5 px-2.5 py-0.5 rounded-full text-[10px] font-extrabold uppercase tracking-wider border ${
                           isActive
-                            ? "border-white/30 bg-white/15 text-white"
-                            : "border-white/10 bg-white/[0.04] text-indigo-200/70"
+                            ? "border-white/35 bg-white/15 text-white"
+                            : "border-white/15 bg-white/[0.06] text-indigo-100/80"
                         }`}
                       >
                         ✦ {tier.badge}
