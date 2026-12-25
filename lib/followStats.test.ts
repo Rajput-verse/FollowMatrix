@@ -4,7 +4,6 @@ import {
   computeFollowDiff,
   computeHistoryDiff,
   isValidProKey,
-  reconcileSentRequests,
 } from "./followStats";
 
 describe("computeFollowDiff", () => {
@@ -67,41 +66,5 @@ describe("computeFollowDiff", () => {
     expect(metrics.fanRatio).toBe(1.5);
     expect(isValidProKey("FM-PRO-2026")).toBe(true);
     expect(isValidProKey("invalid")).toBe(false);
-  });
-
-  it("accurately tracks pending, accepted, and rejected sent requests with zero false rejections", () => {
-    const t1 = "2026-12-25T05:00:00.000Z";
-    const t2 = "2026-12-25T06:00:00.000Z";
-
-    // Sync 1: 3 outgoing requests pending
-    const r1 = reconcileSentRequests(
-      [],
-      [{ username: "pvt_still" }, { username: "pvt_accepted" }, { username: "pvt_rejected" }],
-      [],
-      t1,
-      true
-    );
-    expect(r1.map((r) => [r.username, r.status])).toEqual([
-      ["pvt_still", "pending"],
-      ["pvt_accepted", "pending"],
-      ["pvt_rejected", "pending"],
-    ]);
-
-    // If authoritative fetch failed (authoritativeList=false), NEVER falsely reject!
-    const rFailedFetch = reconcileSentRequests(r1, [], [{ username: "pvt_accepted" }], t2, false);
-    expect(rFailedFetch.find((r) => r.username === "pvt_accepted")?.status).toBe("accepted");
-    expect(rFailedFetch.find((r) => r.username === "pvt_rejected")?.status).toBe("pending");
-
-    // Authoritative Sync 2: pvt_still stays pending, pvt_accepted joined following, pvt_rejected declined
-    const r2 = reconcileSentRequests(
-      r1,
-      [{ username: "pvt_still" }],
-      [{ username: "pvt_accepted" }],
-      t2,
-      true
-    );
-    expect(r2.find((r) => r.username === "pvt_still")?.status).toBe("pending");
-    expect(r2.find((r) => r.username === "pvt_rejected")?.status).toBe("rejected");
-    expect(r2.find((r) => r.username === "pvt_accepted")?.status).toBe("accepted");
   });
 });

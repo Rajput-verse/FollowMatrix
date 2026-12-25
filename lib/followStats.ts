@@ -23,20 +23,6 @@ export type HistoryDiffResult = {
   renamedUsers: RenamedUser[];
 };
 
-export type SentRequestStatus = "pending" | "rejected" | "accepted";
-
-export type SentRequestRecord = {
-  username: string;
-  pk?: string;
-  full_name?: string;
-  is_verified?: boolean;
-  status: SentRequestStatus;
-  firstSeenAt: string;
-  lastSeenPendingAt: string;
-  statusChangedAt: string;
-  source?: "access_tool" | "observed";
-};
-
 export type AdvancedMetrics = {
   followBackRate: number; // % of people you follow who follow you back
   reciprocityScore: number; // % of total unique network that is mutual
@@ -213,98 +199,4 @@ export function computeAdvancedMetrics(
       : followersCount;
 
   return { followBackRate, reciprocityScore, fanRatio };
-}
-
-/**
- * Reconciles outgoing private follow requests across syncs with zero false rejections:
- * - Only marks previously-pending requests as `rejected` when `authoritativeList` is true
- *   (or when verified individually) AND the user is neither in `currentPending` nor in `currentFollowing`.
- * - If a previously-pending user appears in `currentFollowing`, marks them as `accepted`.
- */
-export function reconcileSentRequests(
-  prevRecords: SentRequestRecord[],
-  currentPending: IgUser[],
-  currentFollowing: IgUser[],
-  nowIso: string,
-  authoritativeList: boolean
-): SentRequestRecord[] {
-  const followingByPk = new Set<string>();
-  const followingByUser = new Set<string>();
-  for (const u of currentFollowing) {
-    if (!u?.username) continue;
-    if (u.pk) followingByPk.add(String(u.pk).trim());
-    followingByUser.add(u.username.toLowerCase());
-  }
-
-  const pendingByUser = new Map<string, IgUser>();
-  for (const u of currentPending) {
-    if (!u?.username) continue;
-    pendingByUser.set(u.username.toLowerCase(), u);
-  }
-
-  const byUser = new Map<string, SentRequestRecord>();
-
-  // 1. Reconcile existing tracked records
-  for (const prev of prevRecords || []) {
-    if (!prev?.username) continue;
-    const key = prev.username.toLowerCase();
-    const pk = prev.pk ? String(prev.pk).trim() : "";
-    const livePending = pendingByUser.get(key);
-    const isNowFollowing =
-      (pk && followingByPk.has(pk)) || followingByUser.has(key);
-
-    if (livePending) {
-      byUser.set(key, {
-        ...prev,
-        username: livePending.username || prev.username,
-        pk: livePending.pk || prev.pk,
-        full_name: livePending.full_name || prev.full_name || "",
-        is_verified: Boolean(livePending.is_verified || prev.is_verified),
-        status: "pending",
-        lastSeenPendingAt: nowIso,
-        statusChangedAt: prev.status === "pending" ? prev.statusChangedAt : nowIso,
-      });
-    } else if (isNowFollowing) {
-      byUser.set(key, {
-        ...prev,
-        status: "accepted",
-        statusChangedAt: prev.status === "accepted" ? prev.statusChangedAt : nowIso,
-      });
-    } else if (prev.status === "pending" && authoritativeList) {
-      byUser.set(key, {
-        ...prev,
-        status: "rejected",
-        statusChangedAt: nowIso,
-      });
-    } else {
-      byUser.set(key, { ...prev });
-    }
-  }
-
-  // 2. Add newly discovered pending outgoing requests
-  for (const [key, u] of pendingByUser) {
-    if (byUser.has(key)) continue;
-    byUser.set(key, {
-      username: u.username,
-      pk: u.pk ? String(u.pk).trim() : undefined,
-      full_name: u.full_name || "",
-      is_verified: Boolean(u.is_verified),
-      status: "pending",
-      firstSeenAt: nowIso,
-      lastSeenPendingAt: nowIso,
-      statusChangedAt: nowIso,
-      source: authoritativeList ? "access_tool" : "observed",
-    });
-  }
-
-  // Sort: pending first, then rejected, then accepted (newest status change first within each group)
-  const order: Record<SentRequestStatus, number> = {
-    pending: 0,
-    rejected: 1,
-    accepted: 2,
-  };
-  return Array.from(byUser.values()).sort((a, b) => {
-    if (order[a.status] !== order[b.status]) return order[a.status] - order[b.status];
-    return (b.statusChangedAt || "").localeCompare(a.statusChangedAt || "");
-  });
 }

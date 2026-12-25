@@ -52,28 +52,14 @@ const emptyState = document.getElementById("emptyState");
 const tabNfbCount = document.getElementById("tabNfbCount");
 const tabYdfbCount = document.getElementById("tabYdfbCount");
 const tabMutCount = document.getElementById("tabMutCount");
-const tabSentCount = document.getElementById("tabSentCount");
 const searchInput = document.getElementById("searchInput");
 const downloadListBtn = document.getElementById("downloadListBtn");
 const userList = document.getElementById("userList");
 const tabButtons = Array.from(document.querySelectorAll(".tab"));
-const verifiedFilterBar = document.getElementById("verifiedFilterBar");
-const sentFilterBar = document.getElementById("sentFilterBar");
-const vfButtons = Array.from(document.querySelectorAll(".vf-pill[data-vf]"));
-const sfButtons = Array.from(document.querySelectorAll(".vf-pill[data-sf]"));
+const vfButtons = Array.from(document.querySelectorAll(".vf-pill"));
 const vfAllCount = document.getElementById("vfAllCount");
 const vfVerifiedCount = document.getElementById("vfVerifiedCount");
 const vfNormalCount = document.getElementById("vfNormalCount");
-const sfAllCount = document.getElementById("sfAllCount");
-const sfPendingCount = document.getElementById("sfPendingCount");
-const sfRejectedCount = document.getElementById("sfRejectedCount");
-const sfAcceptedCount = document.getElementById("sfAcceptedCount");
-const sfHintText = document.getElementById("sfHintText");
-const sentToolsRow = document.getElementById("sentToolsRow");
-const sentCheckInput = document.getElementById("sentCheckInput");
-const sentCheckBtn = document.getElementById("sentCheckBtn");
-const sentImportBtn = document.getElementById("sentImportBtn");
-const sentImportFile = document.getElementById("sentImportFile");
 const clearCheckedBtn = document.getElementById("clearCheckedBtn");
 const checkedCountEl = document.getElementById("checkedCount");
 const vfHintText = document.getElementById("vfHintText");
@@ -102,7 +88,6 @@ let appState = null;
 let selectedSnapshotIndex = 0;
 let activeTab = "notFollowingBack";
 let activeVerifiedFilter = "all";
-let activeSentFilter = "all";
 let latestNewUnfollowers = new Set();
 let dismissedAlertKey = "";
 let timelineExpanded = false;
@@ -388,14 +373,9 @@ function setSyncLoading(active, statusText) {
   }
 }
 
-function getActiveSentRequests() {
-  const profile = getActiveProfile();
-  return Array.isArray(profile?.sentRequests) ? profile.sentRequests : [];
-}
-
 function getFilteredUsers() {
   const snap = getCurrentSnapshot();
-  const sentReqs = getActiveSentRequests();
+  if (!snap) return [];
   const q = searchInput.value.trim().toLowerCase();
   if (q) {
     const matches = [];
@@ -409,39 +389,12 @@ function getFilteredUsers() {
         }
       }
     };
-    if (snap) {
-      pushMatches(snap.notFollowingBack, "Doesn't follow back", "red");
-      pushMatches(snap.youDontFollowBack, "You don't follow back", "blue");
-      pushMatches(snap.mutuals, "Mutuals", "green");
-    }
-    for (const r of sentReqs) {
-      if (
-        r.username.toLowerCase().includes(q) ||
-        (r.full_name || "").toLowerCase().includes(q)
-      ) {
-        const tone = r.status === "rejected" ? "rejected" : r.status === "accepted" ? "accepted" : "amber";
-        const sec =
-          r.status === "rejected"
-            ? "Rejected Request"
-            : r.status === "accepted"
-              ? "Accepted Request"
-              : "Pending Request";
-        matches.push({ user: r, section: sec, tone, isSentRequest: true });
-      }
-    }
+    pushMatches(snap.notFollowingBack, "Doesn't follow back", "red");
+    pushMatches(snap.youDontFollowBack, "You don't follow back", "blue");
+    pushMatches(snap.mutuals, "Mutuals", "green");
     return matches;
   }
 
-  if (activeTab === "sentRequests") {
-    return sentReqs.map((r) => ({
-      user: r,
-      section: null,
-      tone: r.status === "rejected" ? "rejected" : r.status === "accepted" ? "accepted" : "amber",
-      isSentRequest: true,
-    }));
-  }
-
-  if (!snap) return [];
   const tone =
     activeTab === "notFollowingBack"
       ? "red"
@@ -602,152 +555,10 @@ function renderTimeline(snaps) {
   timelineList.appendChild(frag);
 }
 
-function renderSentRequestsList(rawEntries) {
-  const pendingCount = rawEntries.filter((e) => e.user.status === "pending").length;
-  const rejectedCount = rawEntries.filter((e) => e.user.status === "rejected").length;
-  const acceptedCount = rawEntries.filter((e) => e.user.status === "accepted").length;
-
-  if (sfAllCount) sfAllCount.textContent = String(rawEntries.length);
-  if (sfPendingCount) sfPendingCount.textContent = String(pendingCount);
-  if (sfRejectedCount) sfRejectedCount.textContent = String(rejectedCount);
-  if (sfAcceptedCount) sfAcceptedCount.textContent = String(acceptedCount);
-  sfButtons.forEach((b) => b.classList.toggle("active", b.dataset.sf === activeSentFilter));
-
-  const profile = getActiveProfile();
-  if (sfHintText) {
-    if (rejectedCount > 0) {
-      sfHintText.textContent = `${pendingCount} pending · ${rejectedCount} rejected`;
-    } else if (profile?.sentRequestsSource === "unavailable" && rawEntries.length === 0) {
-      sfHintText.textContent = "Visit any 'Requested' profile or click Sync to track";
-    } else {
-      sfHintText.textContent = "Click any row to open profile & cancel/view";
-    }
-  }
-
-  const entries = rawEntries.filter((e) =>
-    activeSentFilter === "all" ? true : e.user.status === activeSentFilter
-  );
-
-  userList.innerHTML = "";
-  if (entries.length === 0) {
-    const emptyMsg =
-      rawEntries.length === 0
-        ? "Meta retired Instagram's bulk sent-requests API — so FOLLOWMATRIX tracks them 3 zero-token ways: (1) Automatically whenever you open or send a 'Requested' profile on instagram.com, (2) Type any @username above & click Check to see Pending/Rejected/Accepted live, or (3) Click 'Import IG' to load your pending_follow_requests.json/.html from Instagram Download Your Info!"
-        : `No ${activeSentFilter} follow requests yet.`;
-    userList.innerHTML = `<span style="font-size:11.5px;color:var(--muted);line-height:1.55;">${emptyMsg}</span>`;
-    return;
-  }
-
-  const frag = document.createDocumentFragment();
-  for (const { user: r, tone } of entries) {
-    const st = r.status || "pending";
-    const pill = document.createElement("div");
-    pill.className = `pill ${tone}`;
-
-    const leftWrap = document.createElement("div");
-    leftWrap.className = "pill-left";
-
-    const dot = document.createElement("span");
-    dot.className = `req-status-dot ${st}`;
-    dot.textContent = st === "rejected" ? "✕" : st === "accepted" ? "✓" : "⏳";
-    leftWrap.appendChild(dot);
-
-    const a = document.createElement("a");
-    a.className = "pill-link";
-    a.href = `https://www.instagram.com/${encodeURIComponent(r.username)}/`;
-    a.target = "_blank";
-    a.rel = "noopener noreferrer";
-    a.title = `Open @${r.username} on Instagram`;
-
-    const handleSpan = document.createElement("span");
-    handleSpan.className = "pill-handle";
-    handleSpan.textContent = `@${r.username}`;
-    a.appendChild(handleSpan);
-
-    if (r.is_verified) {
-      a.appendChild(createVerifiedBadgeElement());
-    }
-
-    const whenIso = r.statusChangedAt || r.firstSeenAt;
-    if (whenIso) {
-      const dt = new Date(whenIso);
-      if (!isNaN(dt.getTime())) {
-        const metaSpan = document.createElement("span");
-        metaSpan.className = "pill-fullname";
-        const shortDate = dt.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-        metaSpan.textContent =
-          st === "rejected"
-            ? `Declined ${shortDate}`
-            : st === "accepted"
-              ? `Accepted ${shortDate}`
-              : `Tracked ${shortDate}`;
-        a.appendChild(metaSpan);
-      }
-    }
-    leftWrap.appendChild(a);
-    pill.appendChild(leftWrap);
-
-    const rightWrap = document.createElement("div");
-    rightWrap.className = "pill-right";
-
-    const statusBadge = document.createElement("span");
-    statusBadge.className = `req-badge ${st}`;
-    statusBadge.textContent =
-      st === "rejected" ? "Rejected" : st === "accepted" ? "Accepted" : "Pending";
-    rightWrap.appendChild(statusBadge);
-
-    const arrow = document.createElement("a");
-    arrow.className = "pill-open-arrow";
-    arrow.href = a.href;
-    arrow.target = "_blank";
-    arrow.rel = "noopener noreferrer";
-    arrow.style.cssText = "color:inherit;text-decoration:none;";
-    arrow.textContent = "↗";
-    arrow.title = `Open @${r.username} on Instagram`;
-    rightWrap.appendChild(arrow);
-
-    if (st !== "pending") {
-      const delBtn = document.createElement("button");
-      delBtn.type = "button";
-      delBtn.className = "pill-act-btn";
-      delBtn.title = "Remove from list";
-      delBtn.textContent = "×";
-      delBtn.addEventListener("click", (e) => {
-        e.preventDefault();
-        e.stopPropagation();
-        chrome.runtime.sendMessage(
-          { type: "DISMISS_SENT_REQUEST", username: r.username },
-          (res) => {
-            if (res?.state) {
-              appState = res.state;
-              renderAll();
-            }
-          }
-        );
-      });
-      rightWrap.appendChild(delBtn);
-    }
-
-    pill.appendChild(rightWrap);
-    frag.appendChild(pill);
-  }
-  userList.appendChild(frag);
-}
-
 function renderList() {
   const snap = getCurrentSnapshot();
   const rawEntries = getFilteredUsers();
   const q = searchInput.value.trim();
-
-  const isSentMode = activeTab === "sentRequests" && !q;
-  if (verifiedFilterBar) verifiedFilterBar.style.display = isSentMode ? "none" : "flex";
-  if (sentFilterBar) sentFilterBar.style.display = isSentMode ? "flex" : "none";
-  if (sentToolsRow) sentToolsRow.classList.toggle("visible", isSentMode);
-
-  if (isSentMode) {
-    renderSentRequestsList(rawEntries);
-    return;
-  }
 
   const isChecked = (u) => Boolean(userMeta.checked[u.username.toLowerCase()]);
 
@@ -976,7 +787,6 @@ function renderAll() {
     tabNfbCount.textContent = "0";
     tabYdfbCount.textContent = "0";
     tabMutCount.textContent = "0";
-    if (tabSentCount) tabSentCount.textContent = String(getActiveSentRequests().length);
     updateHealthGrade(null);
     updateUnfollowerAlert(null, null);
     renderTimeline([]);
@@ -1013,7 +823,6 @@ function renderAll() {
   tabNfbCount.textContent = String(nfb.length);
   tabYdfbCount.textContent = String(ydfb.length);
   tabMutCount.textContent = String(mut.length);
-  if (tabSentCount) tabSentCount.textContent = String(getActiveSentRequests().length);
 
   updateHealthGrade(snap);
   const prevSnap = snaps[selectedSnapshotIndex + 1];
@@ -1390,141 +1199,13 @@ chrome.runtime.sendMessage({ type: "GET_SYNC_STATE" }, (res) => {
   });
 })();
 
-// #2 Verified / Normal & Sent Requests Filter Pill Listeners
+// #2 Verified / Normal Filter Pill Listeners
 vfButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     activeVerifiedFilter = btn.dataset.vf || "all";
     renderList();
   });
 });
-sfButtons.forEach((btn) => {
-  btn.addEventListener("click", () => {
-    activeSentFilter = btn.dataset.sf || "all";
-    renderList();
-  });
-});
-
-// Live Check @username Sent Request Status (Pending / Accepted / Rejected)
-function handleSentCheck() {
-  if (!sentCheckInput || !sentCheckBtn) return;
-  const username = sentCheckInput.value.trim().replace(/^@/, "");
-  if (!username) return;
-  sentCheckBtn.disabled = true;
-  sentCheckBtn.textContent = "Checking...";
-  chrome.runtime.sendMessage({ type: "CHECK_SENT_USERNAME", username }, (res) => {
-    sentCheckBtn.disabled = false;
-    sentCheckBtn.textContent = "Check";
-    if (!res?.ok) {
-      showStatus(res?.error || "Could not check username.", true);
-      return;
-    }
-    sentCheckInput.value = "";
-    appState = res.state;
-    const st = res.record?.status || "pending";
-    showStatus(
-      `@${res.record.username} → ${
-        st === "accepted" ? "Accepted ✓" : st === "rejected" ? "Rejected / Not Pending ✕" : "Still Pending ⏳"
-      }`
-    );
-    renderAll();
-  });
-}
-
-if (sentCheckBtn) {
-  sentCheckBtn.addEventListener("click", handleSentCheck);
-}
-if (sentCheckInput) {
-  sentCheckInput.addEventListener("keydown", (e) => {
-    if (e.key === "Enter") {
-      e.preventDefault();
-      handleSentCheck();
-    }
-  });
-}
-
-// 1-Click Import Instagram Official pending_follow_requests.json or .html (100% browser-local)
-function parseInstagramPendingExport(text) {
-  const items = [];
-  const seen = new Set();
-  const pushItem = (username, ts) => {
-    const clean = String(username || "").trim().replace(/^@/, "");
-    if (!clean || !/^[a-zA-Z0-9._]{1,64}$/.test(clean)) return;
-    const k = clean.toLowerCase();
-    if (seen.has(k)) return;
-    seen.add(k);
-    let sentAt = new Date().toISOString();
-    if (typeof ts === "number" && ts > 1_000_000_000) {
-      sentAt = new Date(ts * 1000).toISOString();
-    } else if (typeof ts === "string" && ts) {
-      const d = new Date(ts);
-      if (!isNaN(d.getTime())) sentAt = d.toISOString();
-    }
-    items.push({ username: clean, sentAt });
-  };
-
-  // Try JSON format (connections/followers_and_following/pending_follow_requests.json)
-  try {
-    const json = JSON.parse(text);
-    const list =
-      json?.relationships_follow_requests_sent ||
-      json?.relationships_permanent_follow_requests ||
-      (Array.isArray(json) ? json : []);
-    if (Array.isArray(list)) {
-      for (const entry of list) {
-        const sld = Array.isArray(entry?.string_list_data) ? entry.string_list_data[0] : null;
-        if (sld?.value) {
-          pushItem(sld.value, sld.timestamp);
-        } else if (entry?.title) {
-          pushItem(entry.title, sld?.timestamp);
-        } else if (entry?.username) {
-          pushItem(entry.username, entry.timestamp);
-        }
-      }
-      if (items.length > 0) return items;
-    }
-  } catch {
-    // Fall through to HTML parser
-  }
-
-  // HTML export fallback (pending_follow_requests.html)
-  const linkMatches = text.matchAll(/https?:\/\/(?:www\.)?instagram\.com\/(?:_u\/)?([a-zA-Z0-9._]+)\/?/gi);
-  for (const m of linkMatches) {
-    if (m[1]) pushItem(m[1]);
-  }
-  return items;
-}
-
-if (sentImportBtn && sentImportFile) {
-  sentImportBtn.addEventListener("click", () => sentImportFile.click());
-  sentImportFile.addEventListener("change", async () => {
-    const file = sentImportFile.files?.[0];
-    sentImportFile.value = "";
-    if (!file) return;
-    try {
-      const content = await file.text();
-      const items = parseInstagramPendingExport(content);
-      if (items.length === 0) {
-        showStatus("No usernames found. Select Instagram's pending_follow_requests.json or .html file.", true);
-        return;
-      }
-      sentImportBtn.disabled = true;
-      sentImportBtn.textContent = "Verifying...";
-      chrome.runtime.sendMessage({ type: "IMPORT_SENT_REQUESTS", items }, (res) => {
-        sentImportBtn.disabled = false;
-        sentImportBtn.textContent = "Import IG";
-        if (!res?.ok) {
-          showStatus(res?.error || "Import failed.", true);
-          return;
-        }
-        appState = res.state;
-        showStatus(`Imported & live-checked ${res.count} sent follow requests!`);
-        renderAll();
-      });
-    } catch {
-      showStatus("Could not read selected file.", true);
-    }
-  });
-}
 
 // #7 Unfollower Alert Banner Inspect & Dismiss
 if (unfollowerInspectBtn) {
