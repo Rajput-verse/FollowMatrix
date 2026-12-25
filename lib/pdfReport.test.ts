@@ -39,5 +39,24 @@ describe("generatePdfBytes", () => {
     expect(text).toContain("Dream Big");
     expect(text).toContain("Page 2 of");
     expect(text).toContain("0.000 0.584 0.965 rg");
+    expect(text).toContain("10 December 2026");
+  });
+
+  it("handles empty lists, invalid dates, and special characters safely", () => {
+    const bytes = generatePdfBytes({
+      accountName: "user_(test)\\name",
+      syncedAt: "not-a-valid-date",
+      followersCount: 0,
+      followingCount: 0,
+      notFollowingBack: [],
+      youDontFollowBack: [],
+      mutuals: [],
+    });
+    const text = new TextDecoder().decode(bytes);
+    expect(text.startsWith("%PDF-1.4")).toBe(true);
+    expect(text.trimEnd().endsWith("%%EOF")).toBe(true);
+    expect(text).toContain("Everyone you follow follows you back.");
+    expect(text).toContain("You follow back all your followers.");
+    expect(text).toContain("Page 1 of 1");
   });
 });

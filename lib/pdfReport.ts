@@ -990,7 +990,15 @@ export function generatePdfBytes(data: PdfReportData): Uint8Array {
   const dateObj = new Date(data.syncedAt);
   const dateLabel = isNaN(dateObj.getTime())
     ? String(data.syncedAt || "")
-    : dateObj.toLocaleString("en-IN", { dateStyle: "medium", timeStyle: "short" });
+    : `${dateObj.toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })}, ${dateObj.toLocaleTimeString("en-US", {
+        hour: "numeric",
+        minute: "2-digit",
+        hour12: true,
+      })}`;
 
   const unfollowerSet = new Set((data.newUnfollowers || []).map((u) => u.toLowerCase()));
   const newFollowerSet = new Set((data.newFollowers || []).map((u) => u.toLowerCase()));
@@ -1162,7 +1170,10 @@ export function downloadFollowMatrixPdf(data: PdfReportData): void {
   copy.set(bytes);
   const blob = new Blob([copy.buffer], { type: "application/pdf" });
   const url = URL.createObjectURL(blob);
-  const datePart = new Date(data.syncedAt).toISOString().slice(0, 10);
+  const parsedDate = new Date(data.syncedAt);
+  const datePart = (isNaN(parsedDate.getTime()) ? new Date() : parsedDate)
+    .toISOString()
+    .slice(0, 10);
   const safeAccount = (data.accountName || "instagram").replace(/[^a-zA-Z0-9_.-]/g, "_");
   const a = document.createElement("a");
   a.href = url;

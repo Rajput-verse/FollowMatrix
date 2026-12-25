@@ -36,7 +36,6 @@ const gaugeMutuals = document.getElementById("gaugeMutuals");
 const gaugeFollowBack = document.getElementById("gaugeFollowBack");
 const gaugeReciprocity = document.getElementById("gaugeReciprocity");
 const gaugeFanRatio = document.getElementById("gaugeFanRatio");
-const historyDiffBox = document.getElementById("historyDiffBox");
 const timelineCard = document.getElementById("timelineCard");
 const timelineList = document.getElementById("timelineList");
 const timelineToggleBtn = document.getElementById("timelineToggleBtn");
@@ -63,7 +62,6 @@ const vfNormalCount = document.getElementById("vfNormalCount");
 const clearCheckedBtn = document.getElementById("clearCheckedBtn");
 const checkedCountEl = document.getElementById("checkedCount");
 const vfHintText = document.getElementById("vfHintText");
-const modePills = Array.from(document.querySelectorAll(".mode-pill"));
 
 const proModal = document.getElementById("proModal");
 const syncLoaderOverlay = document.getElementById("syncLoaderOverlay");
@@ -215,15 +213,29 @@ function updateUnfollowerAlert(snap, diff) {
       .map((u) => `@${u}`)
       .join(", ");
     const more = diff.newUnfollowers.length > 3 ? ` +${diff.newUnfollowers.length - 3}` : "";
-    unfollowerAlertText.innerHTML = `<strong>⚠ ${diff.newUnfollowers.length} new unfollower${
+    unfollowerAlertText.textContent = "";
+    const strong = document.createElement("strong");
+    strong.textContent = `⚠ ${diff.newUnfollowers.length} new unfollower${
       diff.newUnfollowers.length === 1 ? "" : "s"
-    }:</strong> <span>${preview}${more}</span>`;
+    }:`;
+    const span = document.createElement("span");
+    span.textContent = `${preview}${more}`;
+    unfollowerAlertText.appendChild(strong);
+    unfollowerAlertText.appendChild(document.createTextNode(" "));
+    unfollowerAlertText.appendChild(span);
     unfollowerInspectBtn.style.display = "inline-block";
     unfollowerAlert.classList.add("visible", "danger");
   } else if (diff.newFollowers.length > 0) {
-    unfollowerAlertText.innerHTML = `<strong>✦ +${diff.newFollowers.length} new follower${
+    unfollowerAlertText.textContent = "";
+    const strong = document.createElement("strong");
+    strong.textContent = `✦ +${diff.newFollowers.length} new follower${
       diff.newFollowers.length === 1 ? "" : "s"
-    }</strong> <span>· 0 unfollowers since last scan</span>`;
+    }`;
+    const span = document.createElement("span");
+    span.textContent = "· 0 unfollowers since last scan";
+    unfollowerAlertText.appendChild(strong);
+    unfollowerAlertText.appendChild(document.createTextNode(" "));
+    unfollowerAlertText.appendChild(span);
     unfollowerInspectBtn.style.display = "none";
     unfollowerAlert.classList.add("visible", "positive");
   } else {
@@ -500,17 +512,36 @@ function renderTimeline(snaps) {
     const summary = document.createElement("div");
     const renCount = (ev.renamedUsers || []).length;
     if (ev.newUnfollowers.length === 0 && ev.newFollowers.length === 0 && renCount === 0) {
-      summary.innerHTML = '<span style="color:var(--muted);">No follower changes in this scan</span>';
+      const noChg = document.createElement("span");
+      noChg.style.color = "var(--muted)";
+      noChg.textContent = "No follower changes in this scan";
+      summary.appendChild(noChg);
     } else {
-      const parts = [];
+      let hasPrior = false;
+      const appendSep = () => {
+        if (hasPrior) summary.appendChild(document.createTextNode(" · "));
+        hasPrior = true;
+      };
       if (ev.newUnfollowers.length > 0 || ev.newFollowers.length > 0) {
-        parts.push(`<span class="red">-${ev.newUnfollowers.length} unfollowed</span>`);
-        parts.push(`<span class="green">+${ev.newFollowers.length} new followers</span>`);
+        appendSep();
+        const unf = document.createElement("span");
+        unf.className = "red";
+        unf.textContent = `-${ev.newUnfollowers.length} unfollowed`;
+        summary.appendChild(unf);
+
+        appendSep();
+        const fol = document.createElement("span");
+        fol.className = "green";
+        fol.textContent = `+${ev.newFollowers.length} new followers`;
+        summary.appendChild(fol);
       }
       if (renCount > 0) {
-        parts.push(`<span style="color:#c084fc;font-weight:700;">✎ ${renCount} renamed</span>`);
+        appendSep();
+        const ren = document.createElement("span");
+        ren.style.cssText = "color:#c084fc;font-weight:700;";
+        ren.textContent = `✎ ${renCount} renamed`;
+        summary.appendChild(ren);
       }
-      summary.innerHTML = parts.join(" · ");
     }
     item.appendChild(summary);
 
@@ -589,25 +620,31 @@ function renderList() {
     return true;
   });
 
-  userList.innerHTML = "";
+  userList.textContent = "";
+
+  const renderEmptyNotice = (message) => {
+    const notice = document.createElement("span");
+    notice.style.cssText = "font-size:12px;color:var(--muted);";
+    notice.textContent = message;
+    userList.appendChild(notice);
+  };
 
   if (!snap) {
-    userList.innerHTML =
-      '<span style="font-size:12px;color:var(--muted);">Click "Sync Instagram" to load your comparison.</span>';
+    renderEmptyNotice('Click "Sync Instagram" to load your comparison.');
     return;
   }
 
   if (entries.length === 0) {
     if (activeVerifiedFilter === "verified") {
-      userList.innerHTML =
-        '<span style="font-size:12px;color:var(--muted);">No verified accounts found in this list.</span>';
+      renderEmptyNotice("No verified accounts found in this list.");
     } else if (activeVerifiedFilter === "normal") {
-      userList.innerHTML =
-        '<span style="font-size:12px;color:var(--muted);">Only verified accounts in this list.</span>';
+      renderEmptyNotice("Only verified accounts in this list.");
     } else {
-      userList.innerHTML = q
-        ? `<span style="font-size:12px;color:var(--muted);">No accounts matched "${q}" across any section.</span>`
-        : '<span style="font-size:12px;color:var(--muted);">No matching accounts in this tab.</span>';
+      renderEmptyNotice(
+        q
+          ? `No accounts matched "${q}" across any section.`
+          : "No matching accounts in this tab."
+      );
     }
     return;
   }
@@ -757,14 +794,14 @@ function renderAll() {
   const activeProfile = getActiveProfile();
   if (isPro && profiles.length > 0) {
     profileSelect.style.display = "inline-block";
-    profileSelect.innerHTML = profiles
-      .map(
-        (p) =>
-          `<option value="${p.userId}" ${
-            p.userId === activeProfile?.userId ? "selected" : ""
-          }>@${formatProfileHandle(p.username)} (${(p.snapshots || []).length})</option>`
-      )
-      .join("");
+    profileSelect.textContent = "";
+    for (const p of profiles) {
+      const opt = document.createElement("option");
+      opt.value = String(p.userId || "");
+      opt.selected = p.userId === activeProfile?.userId;
+      opt.textContent = `@${formatProfileHandle(p.username)} (${(p.snapshots || []).length})`;
+      profileSelect.appendChild(opt);
+    }
   } else {
     profileSelect.style.display = "none";
   }
@@ -772,17 +809,21 @@ function renderAll() {
   // History dropdown
   const snaps = getActiveSnapshots();
   if (selectedSnapshotIndex >= snaps.length) selectedSnapshotIndex = 0;
-  historySelect.innerHTML =
-    snaps.length === 0
-      ? '<option value="0">No scans yet</option>'
-      : snaps
-          .map(
-            (s, idx) =>
-              `<option value="${idx}" ${
-                idx === selectedSnapshotIndex ? "selected" : ""
-              }>${idx === 0 ? "Latest · " : ""}${formatPrettyDateTime(s.syncedAt)}</option>`
-          )
-          .join("");
+  historySelect.textContent = "";
+  if (snaps.length === 0) {
+    const opt = document.createElement("option");
+    opt.value = "0";
+    opt.textContent = "No scans yet";
+    historySelect.appendChild(opt);
+  } else {
+    snaps.forEach((s, idx) => {
+      const opt = document.createElement("option");
+      opt.value = String(idx);
+      opt.selected = idx === selectedSnapshotIndex;
+      opt.textContent = `${idx === 0 ? "Latest · " : ""}${formatPrettyDateTime(s.syncedAt)}`;
+      historySelect.appendChild(opt);
+    });
+  }
 
   const snap = getCurrentSnapshot();
   if (!snap) {
@@ -806,7 +847,6 @@ function renderAll() {
     updateUnfollowerAlert(null, null);
     renderTimeline([]);
     emptyState.style.display = "flex";
-    historyDiffBox.classList.remove("visible");
     renderBarGraph(null);
     if (window.FollowMatrixGalaxy) {
       window.FollowMatrixGalaxy.mountGalaxy(galaxyCanvas, [], galaxyTooltip);
@@ -874,17 +914,8 @@ function renderAll() {
     }
 
     renderTimeline(snaps);
-    if (diff) {
-      historyDiffBox.classList.add("visible");
-      historyDiffBox.innerHTML = `<b>Since previous scan:</b> <span class="red">-${diff.newUnfollowers.length} unfollowed</span> (${
-        diff.newUnfollowers.slice(0, 6).map((u) => `@${u}`).join(", ") || "none"
-      }) · <span class="green">+${diff.newFollowers.length} new followers</span>`;
-    } else {
-      historyDiffBox.classList.remove("visible");
-    }
 
     const mode = appState.galaxyMode || "vortex";
-    modePills.forEach((p) => p.classList.toggle("active", p.dataset.mode === mode));
     const accentHex =
       appState.theme === "cyber"
         ? "#06b6d4"
@@ -931,7 +962,6 @@ function renderAll() {
       );
     }
   } else {
-    historyDiffBox.classList.remove("visible");
     renderTimeline([]);
   }
 
@@ -948,22 +978,11 @@ tabButtons.forEach((btn) => {
   });
 });
 
-modePills.forEach((pill) => {
-  pill.addEventListener("click", () => {
-    const mode = pill.dataset.mode;
-    chrome.runtime.sendMessage({ type: "SET_PREFS", galaxyMode: mode }, (res) => {
-      if (res?.state) {
-        appState = res.state;
-        renderAll();
-      }
-    });
-  });
-});
-
 themeSelect.addEventListener("change", () => {
   chrome.runtime.sendMessage(
     { type: "SET_PREFS", theme: themeSelect.value },
     (res) => {
+      if (chrome.runtime.lastError) return;
       if (res?.state) {
         appState = res.state;
         renderAll();
@@ -977,6 +996,7 @@ profileSelect.addEventListener("change", () => {
   chrome.runtime.sendMessage(
     { type: "SET_PREFS", activeProfileId: profileSelect.value },
     (res) => {
+      if (chrome.runtime.lastError) return;
       if (res?.state) {
         appState = res.state;
         renderAll();
@@ -1027,12 +1047,17 @@ function triggerPdfDownload() {
     fanRatio,
   });
 
-  chrome.runtime.sendMessage({
-    type: "TRACK_PDF",
-    username: formatProfileHandle(profile?.username),
-    followersCount: snap.followersCount,
-    followingCount: snap.followingCount,
-  });
+  chrome.runtime.sendMessage(
+    {
+      type: "TRACK_PDF",
+      username: formatProfileHandle(profile?.username),
+      followersCount: snap.followersCount,
+      followingCount: snap.followingCount,
+    },
+    () => {
+      void chrome.runtime.lastError;
+    }
+  );
 }
 
 downloadListBtn.addEventListener("click", triggerPdfDownload);
@@ -1060,27 +1085,58 @@ syncBtn.addEventListener("click", () => {
   syncBtn.textContent = "Syncing...";
   showStatus("Starting Instagram sync...");
   setSyncLoading(true, "Connecting to Instagram session...");
-  chrome.runtime.sendMessage({ type: "START_SYNC" });
+  chrome.runtime.sendMessage({ type: "START_SYNC" }, () => {
+    if (chrome.runtime.lastError) {
+      syncBtn.disabled = false;
+      syncBtn.textContent = "Sync Instagram";
+      setSyncLoading(false);
+      showStatus(`Error: ${chrome.runtime.lastError.message}`, true);
+    }
+  });
 });
 
 function openUpgradeModal() {
   licenseErr.style.display = "none";
+  licenseInput.value = "";
   proModal.classList.add("open");
+  setTimeout(() => licenseInput.focus(), 50);
 }
 
 upgradeBtn.addEventListener("click", openUpgradeModal);
 teaserUpgradeBtn.addEventListener("click", openUpgradeModal);
 closeModalBtn.addEventListener("click", () => proModal.classList.remove("open"));
+proModal.addEventListener("click", (e) => {
+  if (e.target === proModal) proModal.classList.remove("open");
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && proModal.classList.contains("open")) {
+    proModal.classList.remove("open");
+  }
+});
+licenseInput.addEventListener("keydown", (e) => {
+  if (e.key === "Enter") {
+    e.preventDefault();
+    activateKeyBtn.click();
+  }
+});
 
 activateKeyBtn.addEventListener("click", () => {
+  if (activateKeyBtn.disabled) return;
+  activateKeyBtn.disabled = true;
+  const prevLabel = activateKeyBtn.textContent;
+  activateKeyBtn.textContent = "Verifying...";
   chrome.runtime.sendMessage(
     { type: "ACTIVATE_PRO", key: licenseInput.value },
     (res) => {
-      if (!res?.ok) {
-        licenseErr.textContent = res?.error || "Invalid key.";
+      activateKeyBtn.disabled = false;
+      activateKeyBtn.textContent = prevLabel;
+      if (chrome.runtime.lastError || !res?.ok) {
+        licenseErr.textContent =
+          res?.error || chrome.runtime.lastError?.message || "Invalid key.";
         licenseErr.style.display = "block";
         return;
       }
+      licenseInput.value = "";
       appState = res.state;
       proModal.classList.remove("open");
       renderAll();
@@ -1090,6 +1146,7 @@ activateKeyBtn.addEventListener("click", () => {
 
 demoProBtn.addEventListener("click", () => {
   chrome.runtime.sendMessage({ type: "ACTIVATE_PRO", demo: true }, (res) => {
+    if (chrome.runtime.lastError) return;
     if (res?.ok) {
       appState = res.state;
       proModal.classList.remove("open");
@@ -1100,6 +1157,7 @@ demoProBtn.addEventListener("click", () => {
 
 switchFreeBtn.addEventListener("click", () => {
   chrome.runtime.sendMessage({ type: "SET_PLAN", plan: "free" }, (res) => {
+    if (chrome.runtime.lastError) return;
     if (res?.ok) {
       appState = res.state;
       renderAll();

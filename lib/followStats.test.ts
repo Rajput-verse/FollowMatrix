@@ -67,4 +67,30 @@ describe("computeFollowDiff", () => {
     expect(isValidProKey("FM-PRO-2026")).toBe(true);
     expect(isValidProKey("invalid")).toBe(false);
   });
+
+  it("handles empty lists, duplicate pks, and preserves is_verified across mutual merge", () => {
+    const emptyDiff = computeFollowDiff([], []);
+    expect(emptyDiff).toEqual({
+      notFollowingBack: [],
+      youDontFollowBack: [],
+      mutuals: [],
+    });
+
+    const zeroMetrics = computeAdvancedMetrics(0, 0, 0);
+    expect(zeroMetrics.followBackRate).toBe(0);
+    expect(zeroMetrics.reciprocityScore).toBe(0);
+    expect(zeroMetrics.fanRatio).toBe(0);
+
+    const diff = computeFollowDiff(
+      [
+        { username: "star_user", pk: "777", is_verified: true },
+        { username: "star_user_dup", pk: "777", is_verified: false },
+      ],
+      [{ username: "star_user", pk: "777", is_verified: false }]
+    );
+    expect(diff.mutuals).toHaveLength(1);
+    expect(diff.mutuals[0].is_verified).toBe(true);
+    expect(diff.notFollowingBack).toEqual([]);
+    expect(diff.youDontFollowBack).toEqual([]);
+  });
 });

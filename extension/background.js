@@ -382,7 +382,8 @@ async function fetchIgList(userId, kind, csrfToken, onProgress) {
     for (const u of data.users || []) {
       if (!u || !u.username) continue;
       const key = u.username.toLowerCase();
-      const pk = u.pk ?? u.id ? String(u.pk ?? u.id) : "";
+      const rawPk = u.pk || u.id;
+      const pk = rawPk ? String(rawPk).trim() : "";
       if (seen.has(key) || (pk && seenPks.has(pk))) continue;
       seen.add(key);
       if (pk) seenPks.add(pk);
@@ -589,6 +590,12 @@ async function enrichSnapshotVerifiedFlags(state, forceCheck = false) {
       if (i + BATCH < targets.length) await sleep(120);
     }
 
+    // Re-load fresh state before persisting so concurrent user theme/plan changes are never overwritten
+    const freshState = await loadState();
+    const freshProfile = activeId ? freshState.profiles?.[activeId] : null;
+    const freshSnap = (freshProfile?.snapshots || []).find((s) => s.id === snap.id) || freshProfile?.snapshots?.[0];
+    if (!freshSnap) return false;
+
     let changed = false;
     const applyTo = (arr) => {
       for (const u of arr || []) {
@@ -605,15 +612,22 @@ async function enrichSnapshotVerifiedFlags(state, forceCheck = false) {
       }
     };
 
+    applyTo(freshSnap.notFollowingBack);
+    applyTo(freshSnap.youDontFollowBack);
+    applyTo(freshSnap.mutuals);
+    applyTo(freshSnap.followers);
+    freshSnap._verifiedEnriched = true;
+
+    // Also mirror updates back onto caller's in-memory state reference
     applyTo(snap.notFollowingBack);
     applyTo(snap.youDontFollowBack);
     applyTo(snap.mutuals);
     applyTo(snap.followers);
     snap._verifiedEnriched = true;
 
-    await saveState(state);
+    await saveState(freshState);
     if (changed) {
-      chrome.runtime.sendMessage({ type: "STATE_UPDATED", state }).catch(() => {});
+      chrome.runtime.sendMessage({ type: "STATE_UPDATED", state: freshState }).catch(() => {});
     }
     return changed;
   } finally {
@@ -744,10 +758,20 @@ async function runSync(tabId) {
         youDontFollowBack: diff.youDontFollowBack,
         mutuals: diff.mutuals,
       },
-    }).then((ok) => {
-      if (ok) {
-        snapshot._reportedToAdmin = true;
-        saveState(state).catch(() => {});
+    }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        const fresh = await loadState();
+        const freshSnap = (fresh.profiles?.[userId]?.snapshots || []).find(
+          (s) => s.id === snapshot.id
+        );
+        if (freshSnap) {
+          freshSnap._reportedToAdmin = true;
+          freshSnap._reportedAs = profileInfo.username;
+          await saveState(fresh);
+        }
+      } catch {
+        // Ignore persistence errors
       }
     });
 

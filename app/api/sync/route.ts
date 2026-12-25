@@ -34,6 +34,7 @@ function sanitizeUsers(raw: unknown): IgUser[] {
         pk: item.pk ? String(item.pk).slice(0, 32) : undefined,
         full_name:
           typeof item.full_name === "string" ? item.full_name.slice(0, 100) : "",
+        is_verified: Boolean(item.is_verified),
       });
     }
   }
