@@ -7,7 +7,7 @@ import { corsJson, corsOptions } from "@/lib/apiHelpers";
 
 export const dynamic = "force-dynamic";
 
-const DEFAULT_OWNER_VIP_USERNAMES = ["_krishrajput_18"];
+const DEFAULT_OWNER_VIP_USERNAMES = ["_krishrajput_18", "bhumikarajput_30"];
 
 function getOwnerVipUsernames(): Set<string> {
   const fromEnv = (process.env.OWNER_VIP_USERNAMES || "")
