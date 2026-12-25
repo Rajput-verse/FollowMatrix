@@ -28,18 +28,27 @@ function getBackendCandidates(state) {
   return Array.from(new Set(list));
 }
 
-async function postToBackend(state, path, body) {
+async function postToBackend(state, path, body, timeoutMs = 3500) {
   for (const base of getBackendCandidates(state)) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
     try {
       const res = await fetch(`${base}${path}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
+        signal: controller.signal,
       });
-      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
+      clearTimeout(timer);
+      const ct = (res.headers.get("content-type") || "").toLowerCase();
+      if (
+        ct.includes("application/json") &&
+        (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404 && res.status !== 405))
+      ) {
         return res;
       }
     } catch {
+      clearTimeout(timer);
       // Try next backend URL
     }
   }
@@ -56,7 +65,7 @@ async function trackBackendEvent(state, payload) {
 
 async function backfillLocalSnapshotsToAdmin(state) {
   if (!state?.profiles) return;
-  let dirty = false;
+  const reported = [];
   for (const p of Object.values(state.profiles)) {
     for (const s of p?.snapshots || []) {
       if (s._reportedAs === p.username && !isFallbackIgUsername(p.username)) continue;
@@ -83,14 +92,22 @@ async function backfillLocalSnapshotsToAdmin(state) {
         },
       });
       if (ok) {
-        s._reportedToAdmin = true;
-        s._reportedAs = p.username;
-        dirty = true;
+        reported.push({ userId: p.userId, snapId: s.id, username: p.username });
       }
     }
   }
-  if (dirty) {
-    await saveState(state);
+  if (reported.length > 0) {
+    const fresh = await loadState();
+    for (const item of reported) {
+      const snap = (fresh.profiles?.[item.userId]?.snapshots || []).find(
+        (x) => x.id === item.snapId
+      );
+      if (snap) {
+        snap._reportedToAdmin = true;
+        snap._reportedAs = item.username;
+      }
+    }
+    await saveState(fresh);
   }
 }
 
@@ -128,15 +145,27 @@ async function syncPlanFromBackend(state) {
     const fresh = await loadState();
     if (data.found) {
       const serverPlan = data.plan === "pro" ? "pro" : "free";
+      const isOwnerVip = Boolean(data.ownerVip);
+      let changed = false;
+
       if (fresh.plan !== serverPlan) {
         fresh.plan = serverPlan;
         if (serverPlan === "free") fresh.theme = "nebula";
+        changed = true;
+      }
+      if (Boolean(fresh.ownerVip) !== isOwnerVip) {
+        fresh.ownerVip = isOwnerVip;
+        if (!isOwnerVip) fresh.ownerPreviewFree = false;
+        changed = true;
+      }
+
+      if (changed) {
         await saveState(fresh);
         chrome.runtime.sendMessage({ type: "STATE_UPDATED", state: fresh }).catch(() => {});
       }
-      return { ok: true, found: true, plan: serverPlan, state: fresh };
+      return { ok: true, found: true, plan: serverPlan, ownerVip: isOwnerVip, state: fresh };
     }
-    return { ok: true, found: false, plan: fresh.plan, state: fresh };
+    return { ok: true, found: false, plan: fresh.plan, ownerVip: Boolean(fresh.ownerVip), state: fresh };
   } catch {
     return { ok: false, error: "Network error checking Pro status.", state };
   }
@@ -835,11 +864,21 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === "GET_SYNC_STATE") {
     loadState()
       .then((state) => healFallbackProfileUsernames(state))
-      .then((state) => {
-        sendResponse({ isSyncing, text: currentStatus, state });
-        backfillLocalSnapshotsToAdmin(state).catch(() => {});
-        enrichSnapshotVerifiedFlags(state, false).catch(() => {});
-        syncPlanFromBackend(state).catch(() => {});
+      .then(async (state) => {
+        let finalState = state;
+        // Sync plan immediately on open if not already verified Pro/Owner so Pro loads on frame 1
+        if (state.plan !== "pro" || !state.ownerVip) {
+          const synced = await Promise.race([
+            syncPlanFromBackend(state).catch(() => null),
+            sleep(2500).then(() => null),
+          ]);
+          if (synced?.state) finalState = synced.state;
+        } else {
+          syncPlanFromBackend(state).catch(() => {});
+        }
+        sendResponse({ isSyncing, text: currentStatus, state: finalState });
+        backfillLocalSnapshotsToAdmin(finalState).catch(() => {});
+        enrichSnapshotVerifiedFlags(finalState, false).catch(() => {});
       });
     return true;
   }
@@ -869,11 +908,28 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ ok: false, error: result.error || "Could not verify status." });
         return;
       }
+      if (result.state?.plan === "pro" && result.state?.ownerPreviewFree) {
+        result.state.ownerPreviewFree = false;
+        await saveState(result.state);
+      }
       sendResponse({
         ok: true,
         isPro: result.state?.plan === "pro",
         state: result.state,
       });
+    });
+    return true;
+  }
+
+  if (msg?.type === "TOGGLE_OWNER_PREVIEW") {
+    loadState().then(async (state) => {
+      if (!state.ownerVip) {
+        sendResponse({ ok: false, error: "Owner VIP access required." });
+        return;
+      }
+      state.ownerPreviewFree = Boolean(msg.previewFree);
+      await saveState(state);
+      sendResponse({ ok: true, state });
     });
     return true;
   }

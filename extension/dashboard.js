@@ -2,6 +2,7 @@ const FREE_LIMIT = 5;
 
 const syncBtn = document.getElementById("syncBtn");
 const sidePanelBtn = document.getElementById("sidePanelBtn");
+const backToProBtn = document.getElementById("backToProBtn");
 const upgradeBtn = document.getElementById("upgradeBtn");
 const teaserUpgradeBtn = document.getElementById("teaserUpgradeBtn");
 const planBadge = document.getElementById("planBadge");
@@ -778,9 +779,17 @@ function formatProfileHandle(username) {
   return username;
 }
 
+function isEffectivePro() {
+  if (!appState) return false;
+  if (appState.ownerVip && appState.ownerPreviewFree) return false;
+  return appState.plan === "pro";
+}
+
 function renderAll() {
   if (!appState) return;
-  const isPro = appState.plan === "pro";
+  const isOwnerVip = Boolean(appState.ownerVip);
+  const isOwnerPreviewFree = isOwnerVip && Boolean(appState.ownerPreviewFree);
+  const isPro = isEffectivePro();
 
   // Theme
   document.body.dataset.theme = isPro ? appState.theme || "nebula" : "nebula";
@@ -797,6 +806,14 @@ function renderAll() {
     planBadge.textContent = `FREE · ${left}/${FREE_LIMIT} scans left`;
     planBadge.classList.remove("pro");
     upgradeBtn.style.display = "inline-block";
+  }
+
+  // Owner-only side toggle: Owners (Krish & Bhumika) can switch Free View <-> Pro View anytime; normal users never see either button
+  if (switchFreeBtn) {
+    switchFreeBtn.style.display = isOwnerVip && isPro ? "inline-block" : "none";
+  }
+  if (backToProBtn) {
+    backToProBtn.style.display = isOwnerPreviewFree ? "inline-block" : "none";
   }
 
   proToolbar.classList.toggle("visible", isPro);
@@ -1030,7 +1047,7 @@ historySelect.addEventListener("change", () => {
 searchInput.addEventListener("input", renderList);
 
 function triggerPdfDownload() {
-  if (!appState || appState.plan !== "pro") {
+  if (!isEffectivePro()) {
     openUpgradeModal();
     return;
   }
@@ -1206,14 +1223,32 @@ refreshProBtn.addEventListener("click", () => {
 });
 
 switchFreeBtn.addEventListener("click", () => {
-  chrome.runtime.sendMessage({ type: "SET_PLAN", plan: "free" }, (res) => {
-    if (chrome.runtime.lastError) return;
-    if (res?.ok) {
-      appState = res.state;
-      renderAll();
+  chrome.runtime.sendMessage(
+    { type: "TOGGLE_OWNER_PREVIEW", previewFree: true },
+    (res) => {
+      if (chrome.runtime.lastError) return;
+      if (res?.ok && res.state) {
+        appState = res.state;
+        renderAll();
+      }
     }
-  });
+  );
 });
+
+if (backToProBtn) {
+  backToProBtn.addEventListener("click", () => {
+    chrome.runtime.sendMessage(
+      { type: "TOGGLE_OWNER_PREVIEW", previewFree: false },
+      (res) => {
+        if (chrome.runtime.lastError) return;
+        if (res?.ok && res.state) {
+          appState = res.state;
+          renderAll();
+        }
+      }
+    );
+  });
+}
 
 chrome.runtime.onMessage.addListener((msg) => {
   if (msg?.type === "STATE_UPDATED" && msg.state) {
