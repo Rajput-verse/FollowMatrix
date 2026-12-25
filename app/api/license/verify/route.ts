@@ -1,7 +1,6 @@
 import { randomUUID } from "crypto";
 import { NextRequest } from "next/server";
 import { getSupabaseServer } from "@/lib/supabaseServer";
-import { isValidProKey } from "@/lib/followStats";
 import { attachUserCookie, getUserIdFromCookie } from "@/lib/userSession";
 import { checkRateLimit } from "@/lib/rateLimit";
 import { deriveExtensionUserId, getClientIpHash } from "@/lib/security";
@@ -13,6 +12,10 @@ export async function OPTIONS() {
   return corsOptions();
 }
 
+/**
+ * Strict server-side Pro key verification (only active DB-registered keys created
+ * privately by the owner in /admin are accepted; demo/hardcoded bypasses are disabled).
+ */
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`lic:${getClientIpHash(req)}`, 15, 60_000);
   if (!rl.allowed) {
@@ -23,12 +26,11 @@ export async function POST(req: NextRequest) {
   }
 
   const body = await req.json().catch(() => ({}));
-  const demo = Boolean(body?.demo);
-  const rawKey = typeof body?.key === "string" ? body.key.trim().toUpperCase() : "";
-  const keyToCheck = demo ? "FM-PRO-2026" : rawKey;
+  const keyToCheck =
+    typeof body?.key === "string" ? body.key.trim().toUpperCase() : "";
 
   if (!keyToCheck) {
-    return corsJson({ ok: false, error: "License key is required." }, 400);
+    return corsJson({ ok: false, error: "A valid Pro key is required." }, 400);
   }
 
   const source = body?.source === "extension" ? "extension" : "web";
@@ -52,11 +54,10 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  let planTier = "demo";
+  let planTier = "pro";
   let verified = false;
   let supabaseReachable = false;
 
-  // 1. Primary: validate against Supabase pro_licenses
   const supabase = getSupabaseServer();
   if (supabase) {
     const { data: row, error } = await supabase
@@ -69,14 +70,14 @@ export async function POST(req: NextRequest) {
       supabaseReachable = true;
       if (row) {
         if (!row.active) {
-          return corsJson({ ok: false, error: "This license key has been revoked." }, 403);
+          return corsJson({ ok: false, error: "This key has been revoked." }, 403);
         }
         if (row.expires_at && new Date(row.expires_at).getTime() < Date.now()) {
-          return corsJson({ ok: false, error: "This license key has expired." }, 403);
+          return corsJson({ ok: false, error: "This key has expired." }, 403);
         }
         if (row.used_count >= row.max_uses) {
           return corsJson(
-            { ok: false, error: "This license key has reached its activation limit." },
+            { ok: false, error: "This key has reached its activation limit." },
             403
           );
         }
@@ -90,20 +91,20 @@ export async function POST(req: NextRequest) {
     }
   }
 
-  // 2. Fallback: local store when Supabase is offline/unconfigured
+  // Fallback only if Supabase is offline — still strictly requires key in store
   if (!supabaseReachable) {
     const localDb = readLocalAuditDb();
     const localLic = localDb.licenses[keyToCheck];
     if (localLic) {
       if (!localLic.active) {
-        return corsJson({ ok: false, error: "This license key has been revoked." }, 403);
+        return corsJson({ ok: false, error: "This key has been revoked." }, 403);
       }
       if (localLic.expires_at && new Date(localLic.expires_at).getTime() < Date.now()) {
-        return corsJson({ ok: false, error: "This license key has expired." }, 403);
+        return corsJson({ ok: false, error: "This key has expired." }, 403);
       }
       if (localLic.used_count >= localLic.max_uses) {
         return corsJson(
-          { ok: false, error: "This license key has reached its activation limit." },
+          { ok: false, error: "This key has reached its activation limit." },
           403
         );
       }
@@ -111,17 +112,11 @@ export async function POST(req: NextRequest) {
       planTier = localLic.plan_tier || "pro";
       localLic.used_count = (localLic.used_count || 0) + 1;
       writeLocalAuditDb(localDb);
-    } else if (isValidProKey(keyToCheck)) {
-      verified = true;
-      planTier = keyToCheck === "FM-PRO-2026" ? "demo" : "pro";
     }
   }
 
   if (!verified) {
-    return corsJson(
-      { ok: false, error: "Invalid or unregistered Pro license key." },
-      401
-    );
+    return corsJson({ ok: false, error: "Invalid or unregistered key." }, 401);
   }
 
   await recordUserActivity({
@@ -132,7 +127,7 @@ export async function POST(req: NextRequest) {
     source,
     plan: "pro",
     proKeyUsed: keyToCheck,
-    details: { planTier, demo, keyCode: keyToCheck },
+    details: { planTier, keyCode: keyToCheck },
     req,
   });
 

@@ -64,9 +64,15 @@ export const BACKEND_API_CATALOG: ApiEndpointDoc[] = [
   },
   {
     method: "POST",
+    path: "/api/plan/status",
+    auth: "CORS + Rate-Limited",
+    purpose: "Syncs each Instagram account's live Free/Pro plan from Supabase — zero user-facing keys.",
+  },
+  {
+    method: "POST",
     path: "/api/license/verify",
     auth: "CORS + Rate-Limited",
-    purpose: "Validates Pro keys (active, expiry, max uses), increments usage & unlocks Pro.",
+    purpose: "Strict owner-only key verifier (DB-registered keys only, no demo bypasses).",
   },
   {
     method: "GET · POST · DELETE",

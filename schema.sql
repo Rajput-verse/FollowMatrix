@@ -63,7 +63,7 @@ create index if not exists idx_activity_logs_created on activity_logs(created_at
 create index if not exists idx_activity_logs_event on activity_logs(event_type, created_at desc);
 create index if not exists idx_activity_logs_user on activity_logs(user_id, created_at desc);
 
--- 4. Server-validated Pro license keys
+-- 4. Owner-only private Pro keys (never shown to public users)
 create table if not exists pro_licenses (
   key_code text primary key,
   plan_tier text not null default '1m',
@@ -74,10 +74,6 @@ create table if not exists pro_licenses (
   notes text,
   created_at timestamptz not null default now()
 );
-
-insert into pro_licenses (key_code, plan_tier, max_uses, active, notes)
-values ('FM-PRO-2026', 'demo', 999999, true, 'Default built-in Pro demo key')
-on conflict (key_code) do nothing;
 
 -- Strict Row Level Security: block direct public/anon reads & writes.
 alter table app_users enable row level security;

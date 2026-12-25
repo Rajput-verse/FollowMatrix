@@ -100,7 +100,7 @@ describe("security and rateLimit helpers", () => {
     expect(formatFullDate("2026-12-25T10:30:00.000Z")).toContain("December 2026");
     expect(formatFullDate("invalid-date")).toBe("—");
     expect(formatFullDateTime("2026-12-25T10:30:00.000Z")).toContain("December 2026");
-    expect(BACKEND_API_CATALOG).toHaveLength(7);
+    expect(BACKEND_API_CATALOG).toHaveLength(8);
 
     const sanitized = sanitizeCompactUsers([
       { username: "  virat.kohli ", pk: 12345, full_name: "Virat", is_verified: true },

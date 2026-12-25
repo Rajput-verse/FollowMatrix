@@ -227,12 +227,6 @@ export async function DELETE(req: NextRequest) {
   if (!keyCode) {
     return noStoreJson({ error: "keyCode is required." }, 400);
   }
-  if (keyCode === "FM-PRO-2026") {
-    return noStoreJson(
-      { error: "Built-in demo key FM-PRO-2026 cannot be deleted (use Revoke instead)." },
-      400
-    );
-  }
 
   const supabase = getSupabaseServer();
   if (supabase) {

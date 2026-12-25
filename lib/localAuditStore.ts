@@ -76,18 +76,7 @@ function defaultDb(): LocalAuditDb {
     users: {},
     logs: [],
     snapshots: [],
-    licenses: {
-      "FM-PRO-2026": {
-        key_code: "FM-PRO-2026",
-        plan_tier: "demo",
-        max_uses: 999999,
-        used_count: 0,
-        active: true,
-        expires_at: null,
-        notes: "Default built-in Pro demo key",
-        created_at: new Date().toISOString(),
-      },
-    },
+    licenses: {},
   };
 }
 

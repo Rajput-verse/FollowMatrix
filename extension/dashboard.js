@@ -66,17 +66,34 @@ const vfHintText = document.getElementById("vfHintText");
 const proModal = document.getElementById("proModal");
 const syncLoaderOverlay = document.getElementById("syncLoaderOverlay");
 const syncLoaderStatus = document.getElementById("syncLoaderStatus");
-const licenseInput = document.getElementById("licenseInput");
-const licenseErr = document.getElementById("licenseErr");
+const payAccountText = document.getElementById("payAccountText");
+const payStatusMsg = document.getElementById("payStatusMsg");
 const closeModalBtn = document.getElementById("closeModalBtn");
-const demoProBtn = document.getElementById("demoProBtn");
-const activateKeyBtn = document.getElementById("activateKeyBtn");
+const payNowBtn = document.getElementById("payNowBtn");
+const refreshProBtn = document.getElementById("refreshProBtn");
 const planOptButtons = Array.from(document.querySelectorAll(".plan-opt"));
+
+const PRO_PLAN_META = {
+  "1w": { label: "1 Week", price: "₹9" },
+  "1m": { label: "1 Month", price: "₹29" },
+  "3m": { label: "3 Months", price: "₹79" },
+  "6m": { label: "6 Months", price: "₹149" },
+};
+let selectedPlanTier = "1m";
+
+function updatePayButtonLabel() {
+  const meta = PRO_PLAN_META[selectedPlanTier] || PRO_PLAN_META["1m"];
+  if (payNowBtn) {
+    payNowBtn.textContent = `Pay ${meta.price} & Unlock Pro →`;
+  }
+}
 
 planOptButtons.forEach((btn) => {
   btn.addEventListener("click", () => {
     planOptButtons.forEach((b) => b.classList.remove("selected"));
     btn.classList.add("selected");
+    selectedPlanTier = btn.dataset.planTier || "1m";
+    updatePayButtonLabel();
   });
 });
 
@@ -1095,11 +1112,30 @@ syncBtn.addEventListener("click", () => {
   });
 });
 
+function setPayStatus(text, tone = "info") {
+  if (!payStatusMsg) return;
+  if (!text) {
+    payStatusMsg.style.display = "none";
+    payStatusMsg.textContent = "";
+    payStatusMsg.classList.remove("err", "ok");
+    return;
+  }
+  payStatusMsg.textContent = text;
+  payStatusMsg.classList.toggle("err", tone === "err");
+  payStatusMsg.classList.toggle("ok", tone === "ok");
+  payStatusMsg.style.display = "block";
+}
+
 function openUpgradeModal() {
-  licenseErr.style.display = "none";
-  licenseInput.value = "";
+  setPayStatus("");
+  const profile = getActiveProfile();
+  if (payAccountText) {
+    payAccountText.textContent = profile?.username
+      ? `@${profile.username}`
+      : "Sync Instagram first";
+  }
+  updatePayButtonLabel();
   proModal.classList.add("open");
-  setTimeout(() => licenseInput.focus(), 50);
 }
 
 upgradeBtn.addEventListener("click", openUpgradeModal);
@@ -1113,45 +1149,59 @@ document.addEventListener("keydown", (e) => {
     proModal.classList.remove("open");
   }
 });
-licenseInput.addEventListener("keydown", (e) => {
-  if (e.key === "Enter") {
-    e.preventDefault();
-    activateKeyBtn.click();
-  }
-});
 
-activateKeyBtn.addEventListener("click", () => {
-  if (activateKeyBtn.disabled) return;
-  activateKeyBtn.disabled = true;
-  const prevLabel = activateKeyBtn.textContent;
-  activateKeyBtn.textContent = "Verifying...";
-  chrome.runtime.sendMessage(
-    { type: "ACTIVATE_PRO", key: licenseInput.value },
-    (res) => {
-      activateKeyBtn.disabled = false;
-      activateKeyBtn.textContent = prevLabel;
-      if (chrome.runtime.lastError || !res?.ok) {
-        licenseErr.textContent =
-          res?.error || chrome.runtime.lastError?.message || "Invalid key.";
-        licenseErr.style.display = "block";
-        return;
-      }
-      licenseInput.value = "";
-      appState = res.state;
-      proModal.classList.remove("open");
-      renderAll();
-    }
+payNowBtn.addEventListener("click", () => {
+  const meta = PRO_PLAN_META[selectedPlanTier] || PRO_PLAN_META["1m"];
+  const profile = getActiveProfile();
+  const base = (appState?.backendUrl || "https://follomatrix.vercel.app").replace(/\/+$/, "");
+  const params = new URLSearchParams({ plan: selectedPlanTier });
+  if (profile?.username) params.set("account", profile.username);
+  const checkoutUrl = `${base}/?${params.toString()}#pro`;
+
+  if (chrome?.tabs?.create) {
+    chrome.tabs.create({ url: checkoutUrl });
+  } else {
+    window.open(checkoutUrl, "_blank", "noopener,noreferrer");
+  }
+
+  setPayStatus(
+    `Checkout opened for ${meta.label} (${meta.price}). Once payment completes, click "Already Paid? Refresh Status" to unlock Pro immediately.`,
+    "info"
   );
 });
 
-demoProBtn.addEventListener("click", () => {
-  chrome.runtime.sendMessage({ type: "ACTIVATE_PRO", demo: true }, (res) => {
-    if (chrome.runtime.lastError) return;
-    if (res?.ok) {
-      appState = res.state;
+refreshProBtn.addEventListener("click", () => {
+  if (refreshProBtn.disabled) return;
+  refreshProBtn.disabled = true;
+  const prevLabel = refreshProBtn.textContent;
+  refreshProBtn.textContent = "Checking...";
+  setPayStatus("");
+
+  chrome.runtime.sendMessage({ type: "CHECK_PRO_STATUS" }, (res) => {
+    refreshProBtn.disabled = false;
+    refreshProBtn.textContent = prevLabel;
+    if (chrome.runtime.lastError || !res?.ok) {
+      setPayStatus(
+        res?.error ||
+          chrome.runtime.lastError?.message ||
+          "Could not check Pro status right now. Try again in a moment.",
+        "err"
+      );
+      return;
+    }
+    if (res.state) appState = res.state;
+    if (res.isPro) {
       proModal.classList.remove("open");
       renderAll();
+      showStatus("Pro plan active on your account!");
+      return;
     }
+    const profile = getActiveProfile();
+    const acct = profile?.username ? `@${profile.username}` : "your account";
+    setPayStatus(
+      `No active Pro payment found yet for ${acct}. Complete payment above and tap Refresh Status.`,
+      "err"
+    );
   });
 });
 

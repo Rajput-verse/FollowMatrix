@@ -155,6 +155,16 @@ export default function LandingExperience() {
   const creatorsReveal = useScrollReveal();
 
   useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const requestedPlan = params.get("plan");
+    if (
+      requestedPlan === "1w" ||
+      requestedPlan === "1m" ||
+      requestedPlan === "3m" ||
+      requestedPlan === "6m"
+    ) {
+      setSelectedTierId(requestedPlan);
+    }
     const t1 = setTimeout(() => setSplashStage("fading"), 1550);
     const t2 = setTimeout(() => setSplashStage("done"), 2250);
     return () => {
@@ -598,8 +608,8 @@ export default function LandingExperience() {
                     </span>
                   </h2>
                   <p className="mt-2 text-xs sm:text-sm text-indigo-100/70 max-w-lg">
-                    Tap any pass below — activate inside the FollowMatrix Chrome Extension with
-                    your Pro License Key.
+                    Tap any pass below — pay seamlessly and unlock Pro directly on your Instagram
+                    account inside the FollowMatrix Chrome Extension.
                   </p>
                 </div>
 
@@ -698,7 +708,7 @@ export default function LandingExperience() {
                   <span>Get Extension &amp; Unlock {activeTier.label} ({activeTier.price})</span>
                 </a>
                 <span className="text-xs text-amber-200/75 font-medium">
-                  ✦ Instant License Activation Inside Extension
+                  ✦ Instant Payment-to-Pro Unlock Inside Extension
                 </span>
               </div>
             </div>

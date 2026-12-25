@@ -64,7 +64,7 @@ describe("computeFollowDiff", () => {
     const metrics = computeAdvancedMetrics(150, 100, 80);
     expect(metrics.followBackRate).toBe(80);
     expect(metrics.fanRatio).toBe(1.5);
-    expect(isValidProKey("FM-PRO-2026")).toBe(true);
+    expect(isValidProKey("FM-PRO-VIP01")).toBe(true);
     expect(isValidProKey("invalid")).toBe(false);
   });
 

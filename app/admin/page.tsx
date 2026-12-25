@@ -766,7 +766,7 @@ export default function AdminConsolePage() {
                 { id: "snapshots", label: `Snapshots (${data?.snapshots.length ?? 0})` },
                 { id: "licenses", label: `Pro Keys (${data?.licenses.length ?? 0})` },
                 { id: "logs", label: `Activity Logs (${data?.logs.length ?? 0})` },
-                { id: "backend", label: "Backend & APIs (7)" },
+                { id: "backend", label: "Backend & APIs (8)" },
               ] as const
             ).map((t) => (
               <button
@@ -1172,15 +1172,13 @@ export default function AdminConsolePage() {
                             >
                               {lic.active ? "Revoke" : "Activate"}
                             </button>
-                            {lic.key_code !== "FM-PRO-2026" && (
-                              <button
-                                onClick={() => deleteLicense(lic.key_code)}
-                                className="px-2 py-1 rounded-md border border-rose-500/30 text-rose-300 hover:bg-rose-500/15 text-[11px]"
-                                title="Delete key"
-                              >
-                                ✕
-                              </button>
-                            )}
+                            <button
+                              onClick={() => deleteLicense(lic.key_code)}
+                              className="px-2 py-1 rounded-md border border-rose-500/30 text-rose-300 hover:bg-rose-500/15 text-[11px]"
+                              title="Delete key"
+                            >
+                              ✕
+                            </button>
                           </div>
                         </td>
                       </tr>
@@ -1336,7 +1334,7 @@ export default function AdminConsolePage() {
               <div className="p-4 border-b border-white/10 flex items-center justify-between">
                 <div>
                   <h2 className="text-sm font-bold text-white">
-                    Complete Backend API Directory (7 Active Routes)
+                    Complete Backend API Directory (8 Active Routes)
                   </h2>
                   <p className="text-[11px] text-gray-400 mt-0.5">
                     Zero legacy clutter — every endpoint has one clear responsibility.

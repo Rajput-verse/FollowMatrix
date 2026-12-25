@@ -66,7 +66,6 @@ async function backfillLocalSnapshotsToAdmin(state) {
         igUserId: p.userId,
         igUsername: p.username,
         plan: state.plan,
-        proKeyUsed: state.licenseKey || null,
         followersCount: s.followersCount,
         followingCount: s.followingCount,
         details: {
@@ -106,9 +105,41 @@ function getCurrentMonthKey() {
   return new Date().toISOString().slice(0, 7);
 }
 
-function isValidProKey(key) {
-  const normalized = (key || "").trim().toUpperCase();
-  return normalized === "FM-PRO-2026" || /^FM-PRO-[A-Z0-9]{4,}$/.test(normalized);
+async function syncPlanFromBackend(state) {
+  const activeProfile =
+    (state?.activeProfileId && state.profiles?.[state.activeProfileId]) || null;
+  if (!activeProfile?.userId && !activeProfile?.username) {
+    return { ok: true, found: false, plan: state?.plan || "free", state };
+  }
+
+  try {
+    const res = await postToBackend(state, "/api/plan/status", {
+      igUserId: activeProfile.userId || null,
+      igUsername: activeProfile.username || null,
+    });
+    if (!res || !res.ok) {
+      return { ok: false, error: "Could not reach server.", state };
+    }
+    const data = await res.json().catch(() => null);
+    if (!data?.ok) {
+      return { ok: false, error: data?.error || "Status check failed.", state };
+    }
+
+    const fresh = await loadState();
+    if (data.found) {
+      const serverPlan = data.plan === "pro" ? "pro" : "free";
+      if (fresh.plan !== serverPlan) {
+        fresh.plan = serverPlan;
+        if (serverPlan === "free") fresh.theme = "nebula";
+        await saveState(fresh);
+        chrome.runtime.sendMessage({ type: "STATE_UPDATED", state: fresh }).catch(() => {});
+      }
+      return { ok: true, found: true, plan: serverPlan, state: fresh };
+    }
+    return { ok: true, found: false, plan: fresh.plan, state: fresh };
+  } catch {
+    return { ok: false, error: "Network error checking Pro status.", state };
+  }
 }
 
 function computeFollowDiff(followers, following) {
@@ -179,7 +210,6 @@ async function loadState() {
 
   const state = {
     plan: "free",
-    licenseKey: "",
     theme: "nebula",
     galaxyMode: "vortex",
     activeProfileId: null,
@@ -743,7 +773,6 @@ async function runSync(tabId) {
       igUserId: userId,
       igUsername: profileInfo.username,
       plan: state.plan,
-      proKeyUsed: state.licenseKey || null,
       followersCount: followers.length,
       followingCount: following.length,
       details: {
@@ -810,6 +839,7 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
         sendResponse({ isSyncing, text: currentStatus, state });
         backfillLocalSnapshotsToAdmin(state).catch(() => {});
         enrichSnapshotVerifiedFlags(state, false).catch(() => {});
+        syncPlanFromBackend(state).catch(() => {});
       });
     return true;
   }
@@ -832,46 +862,18 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
     return false;
   }
 
-  if (msg?.type === "ACTIVATE_PRO") {
+  if (msg?.type === "CHECK_PRO_STATUS") {
     loadState().then(async (state) => {
-      const key = (msg.key || "").trim();
-      const activeProfile =
-        (state.activeProfileId && state.profiles?.[state.activeProfileId]) || null;
-
-      let verifiedByServer = false;
-      try {
-        const res = await postToBackend(state, "/api/license/verify", {
-          demo: Boolean(msg.demo),
-          key,
-          source: "extension",
-          igUserId: activeProfile?.userId || null,
-          igUsername: activeProfile?.username || null,
-        });
-        if (res) {
-          const data = await res.json().catch(() => null);
-          if (res.ok && data?.ok) {
-            verifiedByServer = true;
-          } else if (res.status >= 400 && res.status < 500) {
-            sendResponse({
-              ok: false,
-              error: data?.error || "Invalid Pro license key.",
-            });
-            return;
-          }
-        }
-      } catch {
-        // Backend unreachable — fallback to local key check
-      }
-
-      if (!verifiedByServer && !msg.demo && !isValidProKey(key)) {
-        sendResponse({ ok: false, error: "Invalid Pro license key." });
+      const result = await syncPlanFromBackend(state);
+      if (!result.ok) {
+        sendResponse({ ok: false, error: result.error || "Could not verify status." });
         return;
       }
-
-      state.plan = "pro";
-      state.licenseKey = msg.demo ? "FM-PRO-2026" : key.toUpperCase();
-      await saveState(state);
-      sendResponse({ ok: true, state });
+      sendResponse({
+        ok: true,
+        isPro: result.state?.plan === "pro",
+        state: result.state,
+      });
     });
     return true;
   }
