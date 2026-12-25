@@ -36,7 +36,7 @@ async function postToBackend(state, path, body) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
       });
-      if (res.ok || (res.status >= 400 && res.status < 500)) {
+      if (res.ok || (res.status >= 400 && res.status < 500 && res.status !== 404)) {
         return res;
       }
     } catch {

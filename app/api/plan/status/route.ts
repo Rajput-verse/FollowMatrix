@@ -7,14 +7,24 @@ import { corsJson, corsOptions } from "@/lib/apiHelpers";
 
 export const dynamic = "force-dynamic";
 
+const DEFAULT_OWNER_VIP_USERNAMES = ["_krishrajput_18"];
+
+function getOwnerVipUsernames(): Set<string> {
+  const fromEnv = (process.env.OWNER_VIP_USERNAMES || "")
+    .split(",")
+    .map((s) => s.trim().replace(/^@/, "").toLowerCase())
+    .filter(Boolean);
+  return new Set([...DEFAULT_OWNER_VIP_USERNAMES, ...fromEnv]);
+}
+
 export async function OPTIONS() {
   return corsOptions();
 }
 
 /**
  * Checks whether an Instagram account has an active Pro plan on the backend.
- * Users never see or enter license keys — Pro unlocks automatically after payment
- * or when enabled by the owner in /admin.
+ * Users never see or enter license keys — Pro unlocks automatically after payment,
+ * when enabled by the owner in /admin, or for permanent Owner VIP accounts.
  */
 export async function POST(req: NextRequest) {
   const rl = checkRateLimit(`plan_status:${getClientIpHash(req)}`, 60, 60_000);
@@ -37,6 +47,17 @@ export async function POST(req: NextRequest) {
 
   if (!igUserId && !igUsername) {
     return corsJson({ ok: true, plan: "free", found: false });
+  }
+
+  // Permanent Owner VIP accounts always get Pro free without ever paying
+  if (igUsername && getOwnerVipUsernames().has(igUsername)) {
+    return corsJson({
+      ok: true,
+      found: true,
+      plan: "pro",
+      ownerVip: true,
+      igUsername,
+    });
   }
 
   const derivedId = igUserId ? deriveExtensionUserId(igUserId) : null;
